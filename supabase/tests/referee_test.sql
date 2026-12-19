@@ -183,6 +183,12 @@ end $$;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select pg_temp.expect_error($$insert into realtime.messages (topic, extension, event, payload, private) select 'match:' || (select v from t_ids where k='v'), 'broadcast', 'cursor', '{}', true from (select set_config('realtime.topic', 'match:' || (select v from t_ids where k='v'), false)) x$$,
   'new row violates row-level security policy for table "messages"');
+-- ...but may send a reaction.
+select set_config('realtime.topic', 'match:' || (select v from t_ids where k='v'), false);
+insert into realtime.messages (topic, extension, event, payload, private) select 'match:' || (select v from t_ids where k='v'), 'broadcast', 'react', '{}', true;
+-- A malformed topic is simply refused, never an error.
+select set_config('realtime.topic', 'match:not-a-uuid', false);
+do $$ begin assert (select count(*) from realtime.messages) = 0; end $$;
 
 -- Expired requests and absent players are swept.
 reset role;
@@ -198,3 +204,8 @@ do $$ begin
   assert not public.are_friends('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222'), 'no peeking';
   assert public.are_friends('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111');
 end $$;
+
+-- Heartbeat, pause bookkeeping and state for the other RPCs.
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.heartbeat((select v from t_ids where k = 'v'));
+do $$ begin assert jsonb_array_length(public.match_state((select v from t_ids where k = 'v'))->'players') = 2; end $$;

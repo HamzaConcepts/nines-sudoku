@@ -11,6 +11,7 @@ import { CELL_UNITS, UNITS } from "@/engine";
 import * as M from "@/game/model";
 import { useSettings } from "@/game/settings";
 import { useKeyboard } from "@/game/useKeyboard";
+import { sfx } from "@/game/sound";
 import { errorText } from "@/lib/errors";
 import { PLAYER_COLOURS, useSession } from "@/lib/session";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -51,6 +52,11 @@ export default function MatchGame() {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [finishAnyway, setFinishAnyway] = useState(false);
   const [h2h, setH2h] = useState<{ wins: number; losses: number; draws: number } | null>(null);
+  const [reactions, setReactions] = useState<Record<string, { emoji: string; at: number }>>({});
+  const [flash, setFlash] = useState<Record<string, number>>({});
+  const lastReact = useRef(0);
+  const prevMistakes = useRef<Record<string, number>>({});
+  const prevStatus = useRef<string>("");
 
   const seq = useRef(0);
   const queue = useRef<{ cell: number; digit: number }[]>([]);
@@ -95,7 +101,58 @@ export default function MatchGame() {
     void sb.rpc("heartbeat", { match_id: id });
     const t = setInterval(() => void sb.rpc("heartbeat", { match_id: id }), 15000);
     return () => clearInterval(t);
-  }, [st?.match.status, id, sb, st]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [st?.match.status, id, sb]);
+
+  // Fallback: read scores from the database every few seconds, so the strip never
+  // depends on a realtime message arriving.
+  useEffect(() => {
+    if (!st || st.match.status !== "playing") return;
+    const t = setInterval(async () => {
+      const [{ data: players }, { data: m }] = await Promise.all([
+        sb.from("match_players").select("user_id, correct_cells, mistakes, finished_ms, outcome, pauses_used").eq("match_id", id),
+        sb.from("matches").select("status, paused_at, team_correct, team_mistakes").eq("id", id).maybeSingle(),
+      ]);
+      if (m && (m.status !== "playing" || Boolean(m.paused_at) !== Boolean(st.match.paused_at))) { void load(); return; }
+      if (!players) return;
+      setSt((x) => x && ({
+        ...x,
+        match: m ? { ...x.match, team_correct: m.team_correct, team_mistakes: m.team_mistakes } : x.match,
+        players: x.players.map((p) => {
+          const fresh = players.find((r) => r.user_id === p.user_id);
+          // Never let a slower read undo a newer realtime update.
+          return fresh ? { ...p, ...fresh, correct_cells: Math.max(p.correct_cells, fresh.correct_cells), mistakes: Math.max(p.mistakes, fresh.mistakes) } : p;
+        }),
+      }));
+    }, 3000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [st?.match.status, st?.match.paused_at, id, sb, load]);
+
+  // Someone else's mistake: a sound, a red flash on their strikes, and a note.
+  useEffect(() => {
+    if (!st) return;
+    for (const p of st.players) {
+      const before = prevMistakes.current[p.user_id];
+      prevMistakes.current[p.user_id] = p.mistakes;
+      if (before === undefined || p.mistakes <= before || p.user_id === me || st.match.mode !== "versus") continue;
+      sfx.otherWrong();
+      setFlash((f) => ({ ...f, [p.user_id]: Date.now() }));
+      setNote(`${p.username} made a mistake (${p.mistakes}/${st.match.mistake_limit})`);
+      setAnnounce(`${p.username} made a mistake, ${p.mistakes} of ${st.match.mistake_limit}`);
+    }
+  }, [st, me]);
+
+  // End of match sound.
+  useEffect(() => {
+    if (!st) return;
+    const was = prevStatus.current;
+    prevStatus.current = st.match.status;
+    if (was === "playing" && st.match.status === "finished") {
+      const won = st.match.mode === "versus" ? st.match.winner_id === me : st.match.result === "solved";
+      (won ? sfx.solved : sfx.lost)();
+    }
+  }, [st, me]);
 
   // Realtime match channel.
   useEffect(() => {
@@ -110,7 +167,10 @@ export default function MatchGame() {
       ch.on("broadcast", { event: "move" }, ({ payload }) => {
         const p = payload as { cell: number; digit: number | null; by: string; correct: boolean; team_correct: number; team_mistakes: number };
         setSt((x) => x && ({ ...x, match: { ...x.match, team_correct: p.team_correct, team_mistakes: p.team_mistakes } }));
-        if (p.by === me || !p.correct || !p.digit) return;
+        if (p.by === me) return;
+        if (!p.correct) { sfx.otherWrong(); return; }
+        if (!p.digit) return;
+        sfx.otherPlace();
         setBoard((b) => {
           if (!b) return b;
           const n = { ...b, values: b.values.slice(), check: b.check.slice(), owner: b.owner.slice(), notes: b.notes.slice() };
@@ -121,6 +181,12 @@ export default function MatchGame() {
       ch.on("broadcast", { event: "progress" }, ({ payload }) => {
         const p = payload as { user_id: string; correct_cells: number; mistakes: number };
         setSt((x) => x && ({ ...x, players: x.players.map((pl) => (pl.user_id === p.user_id ? { ...pl, ...p } : pl)) }));
+      });
+      ch.on("broadcast", { event: "react" }, ({ payload }) => {
+        const p = payload as { user_id: string; emoji: string };
+        if (!REACTIONS.some((r) => r.emoji === p.emoji)) return;
+        sfx.reaction();
+        setReactions((r) => ({ ...r, [p.user_id]: { emoji: p.emoji, at: Date.now() } }));
       });
       ch.on("broadcast", { event: "cursor" }, ({ payload }) => {
         const p = payload as { user_id: string; cell: number };
@@ -175,6 +241,31 @@ export default function MatchGame() {
   const elapsed = clockBase.running ? clockBase.ms + (now - clockBase.at) : clockBase.ms;
   const solution = useMemo(() => (st?.solution ? [...st.solution].map(Number) : null), [st?.solution]);
 
+  // 3, 2, 1, go.
+  const lastCount = useRef<number | null>(null);
+  useEffect(() => {
+    if (!match || finished) return;
+    const prev = lastCount.current;
+    lastCount.current = countdown;
+    if (prev === null || prev === countdown) return;
+    if (countdown >= 1 && countdown <= 3) sfx.countdown();
+    else if (countdown <= 0 && prev >= 1) sfx.go();
+  }, [countdown, match, finished]);
+
+  // Reactions fade after a few seconds.
+  useEffect(() => {
+    const live = Object.values(reactions).some((r) => now - r.at < 3000);
+    if (!live && Object.keys(reactions).length) setReactions({});
+  }, [now, reactions]);
+
+  const react = (emoji: string) => {
+    if (Date.now() - lastReact.current < 1500 || !channel.current) return;
+    lastReact.current = Date.now();
+    void channel.current.send({ type: "broadcast", event: "react", payload: { user_id: me, emoji } });
+    setReactions((r) => ({ ...r, [me]: { emoji, at: Date.now() } }));
+    sfx.reaction();
+  };
+
   // Send queued moves in order; retry on network failure.
   const pump = useCallback(async () => {
     if (sending.current) return;
@@ -209,6 +300,8 @@ export default function MatchGame() {
         }
         setBoard((b) => b && (b.values[mv.cell] === mv.digit ? M.setCheck(b, mv.cell, r.correct ? "correct" : "wrong") : b));
         if (!r.correct) {
+          if (!(match && r.mistakes >= match.mistake_limit)) sfx.wrong();
+          setFlash((f) => ({ ...f, [me]: Date.now() }));
           setShake(null); requestAnimationFrame(() => setShake(mv.cell));
           setAnnounce(`Mistake, ${r.mistakes} of ${match?.mistake_limit}`);
         } else {
@@ -218,6 +311,7 @@ export default function MatchGame() {
             const swept = new Set<number>();
             for (const u of CELL_UNITS[mv.cell]) if (UNITS[u].every((c) => b.check[c] === "correct" || b.givens[c])) UNITS[u].forEach((c) => swept.add(c));
             if (swept.size) { setSweep(new Set()); requestAnimationFrame(() => setSweep(swept)); }
+            if (!r.finished) (swept.size ? sfx.unit : sfx.correct)();
             return b;
           });
         }
@@ -236,7 +330,7 @@ export default function MatchGame() {
   const onDigit = useCallback((d: number, forceNote = false) => {
     if (!board || !canPlay) return;
     setNote("");
-    if (board.notesMode || forceNote) { const n = M.toggleNote(board, d, true); if (n) setBoard(n); return; }
+    if (board.notesMode || forceNote) { const n = M.toggleNote(board, d, true); if (n) { setBoard(n); sfx.note(); } return; }
     const cell = board.selected;
     const n = M.place(board, d, { autoClean: settings.autoClean, lockCorrect: true, owner: me });
     if (!n || cell === null) return;
@@ -245,6 +339,7 @@ export default function MatchGame() {
       return;
     }
     setBoard(M.setCheck(n, cell, "pending"));
+    sfx.tap();
     queue.current.push({ cell, digit: d });
     void pump();
   }, [board, canPlay, settings.autoClean, me, pump, finishAnyway, solution]);
@@ -348,16 +443,19 @@ export default function MatchGame() {
           <div className={s.strip} aria-label="Players">
             {versus ? (
               <>
-                <PlayerBar name="You" badge={profile!.username} colour={profile!.badge_colour} fill="var(--you)" value={meP?.correct_cells ?? 0} total={match.empty_cells} mistakes={meP?.mistakes ?? 0} limit={match.mistake_limit} />
-                {opp && <PlayerBar name={opp.username} badge={opp.username} colour={opp.badge_colour} fill="var(--p2)" value={opp.correct_cells} total={match.empty_cells} mistakes={opp.mistakes} limit={match.mistake_limit} left={opp.outcome === "left"} />}
+                <PlayerBar name="You" badge={profile!.username} colour={profile!.badge_colour} fill="var(--you)" value={meP?.correct_cells ?? 0} total={match.empty_cells} mistakes={meP?.mistakes ?? 0} limit={match.mistake_limit}
+                  flash={Boolean(flash[me] && now - flash[me] < 1200)} reaction={reactions[me] && now - reactions[me].at < 3000 ? reactions[me].emoji : undefined} />
+                {opp && <PlayerBar name={opp.username} badge={opp.username} colour={opp.badge_colour} fill="var(--p2)" value={opp.correct_cells} total={match.empty_cells} mistakes={opp.mistakes} limit={match.mistake_limit} left={opp.outcome === "left"}
+                  flash={Boolean(flash[opp.user_id] && now - flash[opp.user_id] < 1200)} reaction={reactions[opp.user_id] && now - reactions[opp.user_id].at < 3000 ? reactions[opp.user_id].emoji : undefined} />}
               </>
             ) : (
               <>
                 <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
                   {st.players.map((p) => (
-                    <span key={p.user_id} className="row" style={{ gap: 6, fontSize: 14, opacity: p.outcome === "left" ? 0.4 : 1 }}>
+                    <span key={p.user_id} className="row" style={{ gap: 6, fontSize: 14, opacity: p.outcome === "left" ? 0.4 : 1, position: "relative" }}>
                       <span className="badge" style={{ background: colourOf(p.user_id), width: 24, height: 24, fontSize: 11 }}>{p.username[0]}</span>
                       {p.user_id === me ? "You" : p.username}
+                      {reactions[p.user_id] && now - reactions[p.user_id].at < 3000 && <span className={s.bubble} aria-live="polite">{reactions[p.user_id].emoji}</span>}
                     </span>
                   ))}
                 </div>
@@ -369,6 +467,13 @@ export default function MatchGame() {
             )}
           </div>
           {note && <div className={s.banner} role="status">{note}</div>}
+          {!finished && countdown <= 0 && (
+            <div className={s.reactions} role="group" aria-label="Send a reaction">
+              {REACTIONS.map((r) => (
+                <button key={r.emoji} type="button" className={s.reactBtn} onClick={() => react(r.emoji)} aria-label={`Send ${r.label}`} title={r.label}>{r.emoji}</button>
+              ))}
+            </div>
+          )}
           <ToolBar notesMode={board.notesMode} onUndo={undo} onErase={erase} onNotes={() => setBoard({ ...board, notesMode: !board.notesMode })} />
           <NumberPad remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
         </div>
@@ -388,13 +493,27 @@ export default function MatchGame() {
   );
 }
 
-function PlayerBar(p: { name: string; badge: string; colour: number; fill: string; value: number; total: number; mistakes: number; limit: number; left?: boolean }) {
+const REACTIONS = [
+  { emoji: "👏", label: "Nice" },
+  { emoji: "😮", label: "Whoa" },
+  { emoji: "😅", label: "Close one" },
+  { emoji: "🔥", label: "On fire" },
+  { emoji: "⏱️", label: "Hurry up" },
+  { emoji: "🤝", label: "Good game" },
+];
+
+function PlayerBar(p: { name: string; badge: string; colour: number; fill: string; value: number; total: number; mistakes: number; limit: number; left?: boolean; flash?: boolean; reaction?: string }) {
   return (
-    <div className={s.player}>
-      <Badge name={p.badge} colour={p.colour} size={24} />
-      <span><strong>{p.name}</strong>{p.left ? " · left" : ""}</span>
-      <span className="tabular muted">{p.value} / {p.total} · {p.mistakes}/{p.limit} mistakes</span>
+    <div className={s.player} style={{ position: "relative" }}>
+      <Badge name={p.badge} colour={p.colour} size={28} />
+      <span><strong>{p.name}</strong>{p.left ? " · left" : ""}{p.reaction && <span className={s.bubble}>{p.reaction}</span>}</span>
+      <span className={`${s.strikes} ${p.flash ? s.strikesFlash : ""}`} aria-label={`${p.mistakes} of ${p.limit} mistakes`}>
+        {Array.from({ length: p.limit }, (_, i) => (
+          <span key={i} className={`${s.strike} ${i < p.mistakes ? s.strikeOn : ""}`} aria-hidden>✕</span>
+        ))}
+      </span>
       <div className={s.bar} aria-hidden><div className={s.barFill} style={{ width: `${(100 * p.value) / Math.max(1, p.total)}%`, background: p.fill }} /></div>
+      <span className="tabular muted" style={{ gridColumn: "1 / -1", fontSize: 12, marginTop: -4 }}>{p.value} of {p.total} cells</span>
     </div>
   );
 }

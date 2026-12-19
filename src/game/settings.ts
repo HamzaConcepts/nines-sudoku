@@ -9,6 +9,7 @@ export interface Settings {
   highlightSame: boolean;
   showClock: boolean;
   theme: "system" | "light" | "dark";
+  palette: "lively" | "classic";
   largeDigits: boolean;
   sound: boolean;
   set: (patch: Partial<Omit<Settings, "set">>) => void;
@@ -23,10 +24,16 @@ export const useSettings = create<Settings>()(
       highlightSame: true,
       showClock: true,
       theme: "system",
+      palette: "lively",
       largeDigits: false,
-      sound: false,
+      sound: true,
       set: (patch) => set(patch),
     }),
-    { name: "nines-settings" },
+    {
+      name: "nines-settings",
+      version: 1,
+      // v1: sound on by default, and the lively palette.
+      migrate: (old) => ({ ...(old as object), sound: true, palette: "lively" }) as Settings,
+    },
   ),
 );

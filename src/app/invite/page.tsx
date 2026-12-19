@@ -81,7 +81,7 @@ function Invite() {
       <section className="stack">
         <p className="overline">Difficulty</p>
         <div className="seg" role="group" aria-label="Difficulty">
-          {DIFFICULTIES.map((d) => <button key={d} aria-pressed={c.difficulty === d} onClick={() => update({ difficulty: d })}>{LEVEL[d]}</button>)}
+          {DIFFICULTIES.map((d) => <button key={d} aria-pressed={c.difficulty === d} onClick={() => update({ difficulty: d })} style={{ ["--seg-on" as string]: `var(--lvl-${d})` }}>{LEVEL[d]}</button>)}
         </div>
         <p className="overline">{c.mode === "versus" ? "Mistakes allowed (each)" : "Mistakes allowed (team)"}</p>
         <div className="seg" role="group" aria-label="Mistakes">

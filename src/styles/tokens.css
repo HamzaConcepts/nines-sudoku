@@ -1,65 +1,208 @@
-/* Nines design tokens. Each colour has one job; see the design doc. */
+/* Nines design tokens. Each colour has one job; see the design doc.
+   Two palettes: "lively" (default) and "classic" (ink on paper), each with light and dark. */
 :root {
-  --paper: #ffffff;
-  --surface: #f7f7f5;
-  --ink: #121212;
-  --ink-muted: #5a5a5a;
-  --rule: #d9d9d6;
-  --selected: #ffda5c;
-  --peer: #f0f0ec;
-  --same-digit: #e4ecf7;
-  --you: #1f5fbf;
-  --p2: #c2410c;
-  --p3: #0f766e;
-  --p4: #7e3af2;
-  --error: #c8102e;
-  --success: #1a7f37;
-
-  --badge-1: #1f5fbf;
-  --badge-2: #c2410c;
-  --badge-3: #0f766e;
-  --badge-4: #7e3af2;
-  --badge-5: #a16207;
-  --badge-6: #be185d;
-
   --font-serif: var(--font-newsreader), Georgia, serif;
   --font-sans: var(--font-franklin), "Helvetica Neue", Arial, sans-serif;
-
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
   --radius: 4px;
   --shadow-sheet: 0 8px 24px rgba(0, 0, 0, 0.12);
   --margin: 16px;
   --touch: 48px;
-  color-scheme: light;
 }
-
 @media (min-width: 600px) { :root { --margin: 24px; } }
 @media (min-width: 1024px) { :root { --margin: 32px; --touch: 40px; } }
 
-:root[data-theme="dark"] {
-  --paper: #121212;
-  --surface: #1e1e1e;
-  --ink: #f2f2f2;
-  --ink-muted: #a8a8a8;
-  --rule: #3a3a3a;
-  --selected: #6b5a12;
-  --peer: #262626;
-  --same-digit: #1f2c3f;
-  --you: #7fb0ff;
-  --p2: #ff9a62;
-  --p3: #4fd1c5;
-  --p4: #b794f6;
-  --error: #ff6b6b;
-  --success: #4ade80;
-  --badge-1: #7fb0ff; --badge-2: #ff9a62; --badge-3: #4fd1c5; --badge-4: #b794f6; --badge-5: #facc15; --badge-6: #f472b6;
-  color-scheme: dark;
+:root {
+  --page: #FBF8F2;
+  --paper: #FFFFFF;
+  --surface: #F3EEE4;
+  --ink: #1B1A3A;
+  --ink-muted: #5B5870;
+  --rule: #E4DDCE;
+  --box: #1B1A3A;
+  --brand: #4338CA;
+  --brand-ink: #FFFFFF;
+  --brand-soft: #ECEBFF;
+  --selected: #FFD84D;
+  --peer: #FFF5D1;
+  --same-digit: #DCE6FF;
+  --you: #2563EB;
+  --p2: #E8590C;
+  --p3: #0D9488;
+  --p4: #9333EA;
+  --error: #DC2626;
+  --success: #15803D;
+  --lvl-easy: #15803D;
+  --lvl-medium: #2563EB;
+  --lvl-hard: #E8590C;
+  --lvl-expert: #9333EA;
+  --badge-1: #2563EB;
+  --badge-2: #E8590C;
+  --badge-3: #0D9488;
+  --badge-4: #9333EA;
+  --badge-5: #CA8A04;
+  --badge-6: #DB2777;
+  color-scheme: light;
+}
+:root[data-palette="classic"] {
+  --page: #FFFFFF;
+  --paper: #FFFFFF;
+  --surface: #F7F7F5;
+  --ink: #121212;
+  --ink-muted: #5A5A5A;
+  --rule: #D9D9D6;
+  --box: #121212;
+  --brand: #121212;
+  --brand-ink: #FFFFFF;
+  --brand-soft: #F0F0EC;
+  --selected: #FFDA5C;
+  --peer: #F0F0EC;
+  --same-digit: #E4ECF7;
+  --you: #1F5FBF;
+  --p2: #C2410C;
+  --p3: #0F766E;
+  --p4: #7E3AF2;
+  --error: #C8102E;
+  --success: #1A7F37;
+  --lvl-easy: #121212;
+  --lvl-medium: #121212;
+  --lvl-hard: #121212;
+  --lvl-expert: #121212;
+  --badge-1: #1F5FBF;
+  --badge-2: #C2410C;
+  --badge-3: #0F766E;
+  --badge-4: #7E3AF2;
+  --badge-5: #A16207;
+  --badge-6: #BE185D;
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #121212; --surface: #1e1e1e; --ink: #f2f2f2; --ink-muted: #a8a8a8; --rule: #3a3a3a;
-    --selected: #6b5a12; --peer: #262626; --same-digit: #1f2c3f;
-    --you: #7fb0ff; --p2: #ff9a62; --p3: #4fd1c5; --p4: #b794f6; --error: #ff6b6b; --success: #4ade80;
-    --badge-1: #7fb0ff; --badge-2: #ff9a62; --badge-3: #4fd1c5; --badge-4: #b794f6; --badge-5: #facc15; --badge-6: #f472b6;
+    --page: #13121C;
+    --paper: #1B1A27;
+    --surface: #262436;
+    --ink: #F1EFFF;
+    --ink-muted: #A9A6C0;
+    --rule: #363449;
+    --box: #D9D6F5;
+    --brand: #8F88FF;
+    --brand-ink: #13121C;
+    --brand-soft: #2A2850;
+    --selected: #7A6311;
+    --peer: #2B2840;
+    --same-digit: #22305A;
+    --you: #7FB0FF;
+    --p2: #FF9A62;
+    --p3: #4FD1C5;
+    --p4: #C49BFF;
+    --error: #FF6B6B;
+    --success: #4ADE80;
+    --lvl-easy: #4ADE80;
+    --lvl-medium: #7FB0FF;
+    --lvl-hard: #FF9A62;
+    --lvl-expert: #C49BFF;
+    --badge-1: #7FB0FF;
+    --badge-2: #FF9A62;
+    --badge-3: #4FD1C5;
+    --badge-4: #C49BFF;
+    --badge-5: #FACC15;
+    --badge-6: #F472B6;
     color-scheme: dark;
   }
+  :root:not([data-theme="light"])[data-palette="classic"] {
+    --page: #121212;
+    --paper: #121212;
+    --surface: #1E1E1E;
+    --ink: #F2F2F2;
+    --ink-muted: #A8A8A8;
+    --rule: #3A3A3A;
+    --box: #F2F2F2;
+    --brand: #F2F2F2;
+    --brand-ink: #121212;
+    --brand-soft: #262626;
+    --selected: #6B5A12;
+    --peer: #262626;
+    --same-digit: #1F2C3F;
+    --you: #7FB0FF;
+    --p2: #FF9A62;
+    --p3: #4FD1C5;
+    --p4: #B794F6;
+    --error: #FF6B6B;
+    --success: #4ADE80;
+    --lvl-easy: #F2F2F2;
+    --lvl-medium: #F2F2F2;
+    --lvl-hard: #F2F2F2;
+    --lvl-expert: #F2F2F2;
+    --badge-1: #7FB0FF;
+    --badge-2: #FF9A62;
+    --badge-3: #4FD1C5;
+    --badge-4: #B794F6;
+    --badge-5: #FACC15;
+    --badge-6: #F472B6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #13121C;
+  --paper: #1B1A27;
+  --surface: #262436;
+  --ink: #F1EFFF;
+  --ink-muted: #A9A6C0;
+  --rule: #363449;
+  --box: #D9D6F5;
+  --brand: #8F88FF;
+  --brand-ink: #13121C;
+  --brand-soft: #2A2850;
+  --selected: #7A6311;
+  --peer: #2B2840;
+  --same-digit: #22305A;
+  --you: #7FB0FF;
+  --p2: #FF9A62;
+  --p3: #4FD1C5;
+  --p4: #C49BFF;
+  --error: #FF6B6B;
+  --success: #4ADE80;
+  --lvl-easy: #4ADE80;
+  --lvl-medium: #7FB0FF;
+  --lvl-hard: #FF9A62;
+  --lvl-expert: #C49BFF;
+  --badge-1: #7FB0FF;
+  --badge-2: #FF9A62;
+  --badge-3: #4FD1C5;
+  --badge-4: #C49BFF;
+  --badge-5: #FACC15;
+  --badge-6: #F472B6;
+  color-scheme: dark;
+}
+:root[data-theme="dark"][data-palette="classic"] {
+  --page: #121212;
+  --paper: #121212;
+  --surface: #1E1E1E;
+  --ink: #F2F2F2;
+  --ink-muted: #A8A8A8;
+  --rule: #3A3A3A;
+  --box: #F2F2F2;
+  --brand: #F2F2F2;
+  --brand-ink: #121212;
+  --brand-soft: #262626;
+  --selected: #6B5A12;
+  --peer: #262626;
+  --same-digit: #1F2C3F;
+  --you: #7FB0FF;
+  --p2: #FF9A62;
+  --p3: #4FD1C5;
+  --p4: #B794F6;
+  --error: #FF6B6B;
+  --success: #4ADE80;
+  --lvl-easy: #F2F2F2;
+  --lvl-medium: #F2F2F2;
+  --lvl-hard: #F2F2F2;
+  --lvl-expert: #F2F2F2;
+  --badge-1: #7FB0FF;
+  --badge-2: #FF9A62;
+  --badge-3: #4FD1C5;
+  --badge-4: #B794F6;
+  --badge-5: #FACC15;
+  --badge-6: #F472B6;
+  color-scheme: dark;
 }

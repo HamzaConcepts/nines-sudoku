@@ -70,21 +70,21 @@ function Home() {
           </div>
         </div>
       )}
-      <section className="stack">
+      <section className="card" style={{ borderTop: `4px solid var(--lvl-${level})` }}>
         <h2>Play solo</h2>
         <p className="overline">Difficulty</p>
         <div className="seg" role="group" aria-label="Difficulty">
           {DIFFICULTIES.map((d) => (
-            <button key={d} aria-pressed={level === d} onClick={() => pick(d)}>{LEVEL[d]}</button>
+            <button key={d} aria-pressed={level === d} onClick={() => pick(d)} style={{ ["--seg-on" as string]: `var(--lvl-${d})` }}>{LEVEL[d]}</button>
           ))}
         </div>
         <button className="btn btn-primary btn-block" onClick={() => router.push(`/play?d=${level}&new=1`)}>Play solo</button>
       </section>
-      <section className="stack">
+      <section className="card" style={{ borderTop: "4px solid var(--p2)" }}>
         <h2>Play with a friend</h2>
         <p className="muted">Race on the same puzzle in Versus, or share one board in Co-op.</p>
         {profile ? (
-          <Link className="btn btn-block" href="/invite">Play with a friend</Link>
+          <Link className="btn btn-primary btn-block" href="/invite" style={{ background: "var(--p2)", borderColor: "var(--p2)" }}>Play with a friend</Link>
         ) : supabaseConfigured ? (
           <button className="btn btn-block" onClick={() => signInWithGoogle("/invite")}>Sign in to play with friends</button>
         ) : (

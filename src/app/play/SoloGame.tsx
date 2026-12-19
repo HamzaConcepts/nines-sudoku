@@ -11,6 +11,7 @@ import * as M from "@/game/model";
 import { useSettings } from "@/game/settings";
 import { clearSolo, LevelStats, loadSolo, newSolo, recordLocal, SoloSave, storeSolo } from "@/game/solo";
 import { useKeyboard } from "@/game/useKeyboard";
+import { sfx } from "@/game/sound";
 import { syncSoloResults } from "@/lib/sync";
 
 const LEVEL_NAME: Record<Difficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
@@ -85,6 +86,7 @@ export default function SoloGame() {
       setResult(r);
       void syncSoloResults();
     } else setResult(null);
+    if (won) sfx.solved(); else sfx.lost();
     if (won) {
       setSweep(new Set(Array.from({ length: 81 }, (_, i) => i)));
       setAnnounce(`Solved in ${formatTime(ms)}`);
@@ -103,6 +105,7 @@ export default function SoloGame() {
         sv = { ...sv, mistakes: sv.mistakes + 1 };
         setShake(null); requestAnimationFrame(() => setShake(cell));
         setAnnounce(`Mistake, ${sv.mistakes} of ${limit}`);
+        if (sv.mistakes < limit) sfx.wrong();
         setSave(sv);
         setBoard(b);
         if (sv.mistakes >= limit) finish(sv, false, elapsed);
@@ -113,7 +116,8 @@ export default function SoloGame() {
       const swept = new Set<number>();
       for (const u of CELL_UNITS[cell]) if (UNITS[u].every((c) => b.values[c] === solution[c])) UNITS[u].forEach((c) => swept.add(c));
       if (swept.size) { setSweep(new Set()); requestAnimationFrame(() => setSweep(swept)); }
-    }
+      if (!b.values.every((v, i) => v === solution[i])) (swept.size ? sfx.unit : sfx.correct)();
+    } else sfx.tap();
     setBoard(b);
     if (b.values.every((v) => v)) {
       const wrong = b.values.map((v, i) => (v !== solution[i] ? i : -1)).filter((i) => i >= 0);
@@ -128,7 +132,7 @@ export default function SoloGame() {
     setHint(null);
     if (board.notesMode || forceNote) {
       const n = M.toggleNote(board, d, Boolean(limit));
-      if (n) setBoard(n);
+      if (n) { setBoard(n); sfx.note(); }
       return;
     }
     const n = M.place(board, d, { autoClean: settings.autoClean, lockCorrect: Boolean(limit) });
