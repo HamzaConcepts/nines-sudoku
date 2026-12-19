@@ -1,0 +1,193 @@
+-- Plays through friends, a versus match and a co-op match as different users,
+-- checking the rules and the row-level security. Run with scripts/test-db.sh.
+\set ON_ERROR_STOP 1
+insert into auth.users (id) values
+  ('11111111-1111-1111-1111-111111111111'), ('22222222-2222-2222-2222-222222222222'), ('33333333-3333-3333-3333-333333333333');
+
+create function pg_temp.as_user(u text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', u, false);
+  execute 'set role authenticated';
+end $$;
+create function pg_temp.expect_error(q text, code text) returns void language plpgsql as $$
+begin
+  execute q;
+  raise exception 'expected error % from %', code, q;
+exception when others then
+  if sqlerrm <> code then raise exception 'expected %, got % from %', code, sqlerrm, q; end if;
+end $$;
+
+-- Usernames
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select public.claim_username('Hamza_K', 1);
+select pg_temp.expect_error($$select public.claim_username('ab')$$, 'username_invalid');
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select pg_temp.expect_error($$select public.claim_username('hamza_k')$$, 'username_taken');
+select pg_temp.expect_error($$select public.claim_username('admin')$$, 'username_taken');
+select public.claim_username('sara', 2);
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.claim_username('omar', 3);
+do $$ begin assert public.username_available('newname'); assert not public.username_available('sara'); end $$;
+
+-- Tables are not writable directly.
+select pg_temp.expect_error($$update public.profiles set username = 'x' where true$$, 'permission denied for table profiles');
+
+-- Friends
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select public.send_friend_request('sara');
+select public.send_friend_request('omar');
+select pg_temp.expect_error($$select public.send_friend_request('nobody')$$, 'player_not_found');
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.respond_friend_request((select id from public.friend_requests where to_id = auth.uid()), true);
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+-- Adding back someone who asked you accepts.
+select public.send_friend_request('hamza_k');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+do $$ begin assert (select count(*) from public.my_friends()) = 2, 'two friends'; end $$;
+select pg_temp.expect_error($$select public.create_match_request(array['33333333-3333-3333-3333-333333333333','22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'easy', 3)$$, 'versus_needs_one_friend');
+
+-- Versus match
+select public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'easy', 3);
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+create temp table t_ids (k text primary key, v uuid);
+grant all on t_ids to authenticated;
+insert into t_ids select 'v', public.respond_match_request((select request_id from public.match_invitees where user_id = auth.uid()), true);
+do $$ declare mid uuid := (select v from t_ids where k = 'v'); begin
+  assert mid is not null, 'match started';
+  assert (select count(*) from public.match_players where match_id = mid) = 2;
+end $$;
+
+-- Moves before the countdown ends are rejected.
+select pg_temp.expect_error($$select public.submit_move((select v from t_ids where k='v'), 1, (select position('0' in givens) - 1 from public.matches where id = (select v from t_ids where k='v')), 1)$$, 'match_not_started');
+reset role;
+update public.matches set starts_at = now() - interval '1 minute';
+-- Give the test a peek at the solution (as the database owner).
+create temp table t_sol as select match_id, solution from private.match_solutions;
+grant select on t_sol to authenticated;
+
+-- Player 2 plays one wrong and one right move.
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+do $$
+declare mid uuid := (select v from t_ids where k = 'v'); g text; s text; c int; r jsonb;
+begin
+  select givens into g from public.matches where id = mid;
+  select solution into s from t_sol where match_id = mid;
+  c := position('0' in g) - 1;
+  r := public.submit_move(mid, 1, c, (substr(s, c + 1, 1)::int % 9) + 1);
+  assert not (r->>'correct')::boolean, 'wrong digit is wrong';
+  r := public.submit_move(mid, 2, c, substr(s, c + 1, 1)::int);
+  assert (r->>'correct')::boolean, 'right digit is right';
+  assert (r->>'mistakes')::int = 1;
+  r := public.submit_move(mid, 3, c, substr(s, c + 1, 1)::int);
+  assert (r->>'locked')::boolean, 'correct cell is locked';
+  begin perform public.submit_move(mid, 9, c, 1); raise exception 'no'; exception when others then assert sqlerrm = 'seq_out_of_order', sqlerrm; end;
+  assert (public.match_state(mid)->>'solution') is null, 'no solution during play';
+end $$;
+
+-- Player 1 cannot read player 2's moves, but sees their progress.
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+do $$ declare mid uuid := (select v from t_ids where k = 'v'); begin
+  assert (select count(*) from public.match_moves where match_id = mid) = 0, 'opponent moves hidden';
+  assert jsonb_array_length(public.match_state(mid)->'moves') = 0, 'opponent moves hidden in state';
+  assert (select correct_cells from public.match_players where match_id = mid and user_id <> auth.uid()) = 1;
+end $$;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$ begin assert (select count(*) from public.matches) = 0, 'outsiders see nothing'; end $$;
+
+-- Player 1 solves the whole board and wins.
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+do $$
+declare mid uuid := (select v from t_ids where k = 'v'); g text; s text; c int; seq int := 0; r jsonb;
+begin
+  select givens into g from public.matches where id = mid;
+  select solution into s from t_sol where match_id = mid;
+  for c in 0..80 loop
+    if substr(g, c + 1, 1) = '0' then
+      seq := seq + 1;
+      -- Same transaction means the same now(); age the moves so the 20-per-second limit does not trip.
+      reset role; update public.match_moves set created_at = now() - interval '2 seconds';
+      perform pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+      r := public.submit_move(mid, seq, c, substr(s, c + 1, 1)::int);
+    end if;
+  end loop;
+  assert (r->>'finished')::boolean, 'finished';
+  assert (select winner_id from public.matches where id = mid) = auth.uid(), 'winner recorded';
+  assert (select outcome from public.match_players where match_id = mid and user_id = auth.uid()) = 'won';
+  assert (public.match_state(mid)->>'solution') is not null, 'solution after the end';
+  assert (public.player_stats()->'head_to_head'->0->>'wins')::int = 1, 'head to head';
+end $$;
+
+-- Co-op match with three players.
+select public.create_match_request(array['22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333']::uuid[], 'coop', 'medium', 3, 20);
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+do $$ begin assert public.respond_match_request((select request_id from public.match_invitees i join public.match_requests r on r.id = i.request_id where user_id = auth.uid() and r.status = 'open'), true) is null, 'waits for omar'; end $$;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+insert into t_ids select 'c', public.respond_match_request((select request_id from public.match_invitees i join public.match_requests r on r.id = i.request_id where user_id = auth.uid() and r.status = 'open'), true);
+reset role;
+update public.matches set starts_at = now() - interval '1 minute';
+drop table t_sol; create temp table t_sol as select match_id, solution from private.match_solutions;
+grant select on t_sol to authenticated;
+
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+do $$
+declare mid uuid := (select v from t_ids where k = 'c'); g text; s text; c int; r jsonb;
+begin
+  select givens into g from public.matches where id = mid;
+  select solution into s from t_sol where match_id = mid;
+  c := position('0' in g) - 1;
+  r := public.submit_move(mid, 1, c, substr(s, c + 1, 1)::int);
+  assert (r->>'correct')::boolean;
+  perform public.pause_match(mid);
+  begin perform public.submit_move(mid, 2, c + 1, 1); raise exception 'no'; exception when others then assert sqlerrm = 'match_paused', sqlerrm; end;
+  perform public.resume_match(mid);
+end $$;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$
+declare mid uuid := (select v from t_ids where k = 'c'); g text; c int; r jsonb;
+begin
+  select givens into g from public.matches where id = mid;
+  c := position('0' in g) - 1;
+  -- sara placed here first.
+  r := public.submit_move(mid, 1, c, 5);
+  assert (r->>'locked')::boolean and r->>'by' = 'sara', r::text;
+  assert (select count(*) from public.match_moves where match_id = mid) = 1, 'co-op players see all moves';
+  -- Realtime rules: can listen on the match, can send cursors in co-op.
+  perform set_config('realtime.topic', 'match:' || mid, false);
+  assert (select count(*) from realtime.messages) > 0, 'receives match broadcasts';
+  insert into realtime.messages (topic, extension, event, payload, private) values ('match:' || mid, 'broadcast', 'cursor', '{}', true);
+  perform set_config('realtime.topic', 'user:11111111-1111-1111-1111-111111111111', false);
+  assert (select count(*) from realtime.messages) = 0, 'cannot read another user channel';
+  -- Three mistakes end the game for the team.
+  r := public.submit_move(mid, 2, c + 0, 5);
+end $$;
+reset role;
+update public.match_moves set created_at = now() - interval '5 seconds';
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$
+declare mid uuid := (select v from t_ids where k = 'c'); g text; s text; c int; r jsonb; n int := 2;
+begin
+  select givens into g from public.matches where id = mid;
+  select solution into s from t_sol where match_id = mid;
+  for c in 0..80 loop
+    if substr(g, c + 1, 1) = '0' and not exists (select 1 from public.match_moves where match_id = mid and cell = c) then
+      n := n + 1;
+      r := public.submit_move(mid, n, c, (substr(s, c + 1, 1)::int % 9) + 1);
+      exit when (select status from public.matches where id = mid) = 'finished';
+    end if;
+  end loop;
+  assert (select result from public.matches where id = mid) = 'mistakes', 'team lost on mistakes';
+  assert (select team_mistakes from public.matches where id = mid) = 3;
+end $$;
+
+-- Versus player cannot send on a versus match channel.
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select pg_temp.expect_error($$insert into realtime.messages (topic, extension, event, payload, private) select 'match:' || (select v from t_ids where k='v'), 'broadcast', 'cursor', '{}', true from (select set_config('realtime.topic', 'match:' || (select v from t_ids where k='v'), false)) x$$,
+  'new row violates row-level security policy for table "messages"');
+
+-- Expired requests and absent players are swept.
+reset role;
+select public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'hard', 1) from (select pg_temp.as_user('11111111-1111-1111-1111-111111111111')) x;
+reset role;
+update public.match_requests set expires_at = now() - interval '1 second' where status = 'open';
+select private.sweep_requests();
+do $$ begin assert not exists (select 1 from public.match_requests where status = 'open'), 'expired'; end $$;
