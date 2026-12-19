@@ -13,3 +13,11 @@ export function supabaseBrowser(): SupabaseClient {
   }
   return client;
 }
+
+/**
+ * Send a request without waiting for it. Supabase query builders are lazy: they
+ * only run when awaited or .then()'d, so `void sb.rpc(...)` silently sends nothing.
+ */
+export function fire(query: PromiseLike<unknown>): void {
+  Promise.resolve(query).then(() => {}, () => {});
+}
