@@ -154,7 +154,8 @@ begin
   -- Realtime rules: can listen on the match, can send cursors in co-op.
   perform set_config('realtime.topic', 'match:' || mid, false);
   assert (select count(*) from realtime.messages) > 0, 'receives match broadcasts';
-  insert into realtime.messages (topic, extension, event, payload, private) values ('match:' || mid, 'broadcast', 'cursor', '{}', true);
+  perform set_config('realtime.topic', 'match:' || mid || ':chat', false);
+  insert into realtime.messages (topic, extension, event, payload, private) values ('match:' || mid || ':chat', 'broadcast', 'cursor', '{}', true);
   perform set_config('realtime.topic', 'user:11111111-1111-1111-1111-111111111111', false);
   assert (select count(*) from realtime.messages) = 0, 'cannot read another user channel';
   -- Three mistakes end the game for the team.
@@ -179,13 +180,13 @@ begin
   assert (select team_mistakes from public.matches where id = mid) = 3;
 end $$;
 
--- Versus player cannot send on a versus match channel.
+-- Nobody can send on a match's own topic (only the server does).
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select pg_temp.expect_error($$insert into realtime.messages (topic, extension, event, payload, private) select 'match:' || (select v from t_ids where k='v'), 'broadcast', 'cursor', '{}', true from (select set_config('realtime.topic', 'match:' || (select v from t_ids where k='v'), false)) x$$,
   'new row violates row-level security policy for table "messages"');
--- ...but may send a reaction.
-select set_config('realtime.topic', 'match:' || (select v from t_ids where k='v'), false);
-insert into realtime.messages (topic, extension, event, payload, private) select 'match:' || (select v from t_ids where k='v'), 'broadcast', 'react', '{}', true;
+-- ...but may send reactions on the match's chat topic.
+select set_config('realtime.topic', 'match:' || (select v from t_ids where k='v') || ':chat', false);
+insert into realtime.messages (topic, extension, event, payload, private) select 'match:' || (select v from t_ids where k='v') || ':chat', 'broadcast', 'react', '{}', true;
 -- A malformed topic is simply refused, never an error.
 select set_config('realtime.topic', 'match:not-a-uuid', false);
 do $$ begin assert (select count(*) from realtime.messages) = 0; end $$;
@@ -209,3 +210,23 @@ end $$;
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 select public.heartbeat((select v from t_ids where k = 'v'));
 do $$ begin assert jsonb_array_length(public.match_state((select v from t_ids where k = 'v'))->'players') = 2; end $$;
+
+-- A dropped co-op player comes back with a heartbeat.
+reset role;
+select public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'coop', 'easy', 3) from (select pg_temp.as_user('11111111-1111-1111-1111-111111111111')) x;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+insert into t_ids select 'd', public.respond_match_request((select request_id from public.match_invitees i join public.match_requests r on r.id = i.request_id where user_id = auth.uid() and r.status = 'open'), true);
+reset role;
+update public.matches set starts_at = now() - interval '5 minutes' where id = (select v from t_ids where k = 'd');
+update public.match_players set last_seen = now() - interval '2 minutes' where match_id = (select v from t_ids where k = 'd') and user_id = '22222222-2222-2222-2222-222222222222';
+select private.sweep_matches();
+do $$ begin
+  assert (select outcome from public.match_players where match_id = (select v from t_ids where k = 'd') and user_id = '22222222-2222-2222-2222-222222222222') = 'dropped';
+  assert (select status from public.matches where id = (select v from t_ids where k = 'd')) = 'playing', 'host still playing';
+end $$;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.heartbeat((select v from t_ids where k = 'd'));
+reset role;
+do $$ begin
+  assert (select outcome from public.match_players where match_id = (select v from t_ids where k = 'd') and user_id = '22222222-2222-2222-2222-222222222222') is null, 'back in';
+end $$;

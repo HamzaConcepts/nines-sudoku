@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useSettings } from "@/game/settings";
-import { badgeColour, OnlineStatus, Profile, useSession } from "@/lib/session";
+import { badgeColour, OnlineStatus, Profile, Toast, useSession } from "@/lib/session";
 import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/client";
 import { syncSoloResults } from "@/lib/sync";
 import { sfx } from "@/game/sound";
@@ -76,13 +76,62 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     }
   }, [session.ready, session.user, session.profile, path, router]);
 
-  // Personal channel: friend and match requests.
+  // Personal channel: friend and match requests. Every notice is a toast with a ding,
+  // plus a system notification when the tab is in the background.
   const uid = session.profile?.id;
   useEffect(() => {
     if (!uid) return;
     const sb = supabaseBrowser();
     let ch: RealtimeChannel | null = null;
     let cancelled = false;
+
+    const seen = new Set<string>(JSON.parse(sessionStorage.getItem("nines-seen") ?? "[]"));
+    const notify = (t: Toast) => {
+      if (seen.has(t.id)) return;
+      seen.add(t.id);
+      sessionStorage.setItem("nines-seen", JSON.stringify([...seen].slice(-200)));
+      useSession.getState().toast(t);
+      sfx.request();
+      if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+        try { new Notification("Nines", { body: t.text, icon: "/icon.svg", tag: t.id }); } catch {}
+      }
+    };
+
+    const matchToast = async (rid: string) => {
+      const { data } = await sb.from("match_requests").select("id, mode, difficulty, status, expires_at, profiles!match_requests_from_id_fkey(username)").eq("id", rid).maybeSingle();
+      if (!data || data.status !== "open" || new Date(data.expires_at) < new Date()) return;
+      const from = (data as unknown as { profiles?: { username: string } }).profiles?.username ?? "A friend";
+      notify({ id: `mr-${rid}`, text: `${from} wants to play ${MODE[data.mode] ?? ""}, ${LEVEL[data.difficulty] ?? ""}`, action: { label: "Join", href: `/lobby/${rid}` }, requestId: rid });
+    };
+
+    const friendToast = async (requestId: string) => {
+      const { data } = await sb.from("friend_requests").select("id, status, profiles!friend_requests_from_id_fkey(username)").eq("id", requestId).maybeSingle();
+      if (!data || data.status !== "pending") return;
+      const from = (data as unknown as { profiles?: { username: string } }).profiles?.username ?? "Someone";
+      notify({ id: `fr-${requestId}`, text: `${from} sent you a friend request.`, action: { label: "View", href: "/friends" } });
+    };
+
+    // Tell the host when invitees answer, unless they're already watching the lobby.
+    const lobbyToast = async (rid: string) => {
+      if (location.pathname === `/lobby/${rid}`) return;
+      const { data } = await sb.from("match_requests").select("from_id, status, match_invitees(user_id, response, profiles(username))").eq("id", rid).maybeSingle();
+      if (!data || data.from_id !== uid) return;
+      for (const i of (data as unknown as { match_invitees: { user_id: string; response: string; profiles: { username: string } }[] }).match_invitees) {
+        if (i.response === "joined") notify({ id: `lj-${rid}-${i.user_id}`, text: `${i.profiles.username} joined your game.`, action: { label: "Lobby", href: `/lobby/${rid}` } });
+        if (i.response === "declined") notify({ id: `ld-${rid}-${i.user_id}`, text: `${i.profiles.username} can't play right now.` });
+      }
+    };
+
+    // Catch anything a live message missed (or that arrived while signed out).
+    const sweep = async () => {
+      const [{ data: fr }, { data: inv }] = await Promise.all([
+        sb.from("friend_requests").select("id").eq("to_id", uid).eq("status", "pending"),
+        sb.from("match_invitees").select("request_id, match_requests!inner(status, expires_at)").eq("user_id", uid).eq("response", "waiting").eq("match_requests.status", "open"),
+      ]);
+      for (const r of fr ?? []) if (!seen.has(`fr-${r.id}`)) await friendToast(r.id);
+      for (const r of inv ?? []) if (!seen.has(`mr-${r.request_id}`)) await matchToast(r.request_id);
+    };
+
     (async () => {
       await sb.realtime.setAuth();
       if (cancelled) return;
@@ -91,26 +140,25 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         const st = useSession.getState();
         const p = msg.payload as Record<string, string>;
         st.bump();
-        if (msg.event === "friend_request") {
-          st.toast({ id: `fr-${p.id}`, text: "You have a new friend request.", action: { label: "View", href: "/friends" } });
-        } else if (msg.event === "friend_accepted") {
-          st.toast({ id: `fa-${p.id}`, text: "Your friend request was accepted.", action: { label: "Friends", href: "/friends" } });
-        } else if (msg.event === "match_request") {
-          const { data } = await sb.from("match_requests").select("id, mode, difficulty, from_id, profiles!match_requests_from_id_fkey(username)").eq("id", p.request_id).maybeSingle();
-          const from = (data as unknown as { profiles?: { username: string } })?.profiles?.username ?? "A friend";
-          const text = `${from} wants to play ${MODE[data?.mode] ?? ""}, ${LEVEL[data?.difficulty] ?? ""}`;
-          st.toast({ id: `mr-${p.request_id}`, text, action: { label: "Join", href: `/lobby/${p.request_id}` }, requestId: p.request_id });
-          sfx.request();
-          if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification("Nines", { body: text, icon: "/icon.svg" });
-        } else if (msg.event === "lobby") {
-          st.bumpLobby(p.request_id);
-        } else if (msg.event === "match_started") {
+        if (msg.event === "friend_request") await friendToast(p.id);
+        else if (msg.event === "friend_accepted") notify({ id: `fa-${p.id}`, text: "Your friend request was accepted.", action: { label: "Friends", href: "/friends" } });
+        else if (msg.event === "match_request") await matchToast(p.request_id);
+        else if (msg.event === "lobby") { st.bumpLobby(p.request_id); await lobbyToast(p.request_id); }
+        else if (msg.event === "match_started") {
           if (!location.pathname.startsWith(`/match/${p.match_id}`) && location.pathname.startsWith("/lobby/")) router.push(`/match/${p.match_id}`);
         }
       });
-      ch.subscribe();
+      ch.subscribe((status) => { if (status === "SUBSCRIBED") void sweep(); });
     })();
-    return () => { cancelled = true; if (ch) void sb.removeChannel(ch); };
+    const t = setInterval(() => { if (!document.hidden) void sweep(); }, 20000);
+    const onVisible = () => { if (!document.hidden) void sweep(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+      if (ch) void sb.removeChannel(ch);
+    };
   }, [uid, router]);
 
   // Presence: who is online or in a game.
