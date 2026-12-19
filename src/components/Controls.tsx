@@ -54,10 +54,10 @@ export function ToolBar(p: ToolBarProps) {
 export function MistakeCounter(p: { mistakes: number; limit: number }) {
   if (!p.limit) return null;
   return (
-    <span className={s.mistakes}>
-      Mistakes {p.mistakes}/{p.limit}
-      <span className={s.marks} aria-hidden>
-        {Array.from({ length: p.limit }, (_, i) => <span key={i} className={`${s.mark} ${i < p.mistakes ? s.markOn : ""}`} />)}
+    <span className={s.mistakes} aria-label={`Mistakes ${p.mistakes} of ${p.limit}`}>
+      Mistakes
+      <span className={s.strikes} aria-hidden>
+        {Array.from({ length: p.limit }, (_, i) => <span key={i} className={`${s.strike} ${i < p.mistakes ? s.strikeOn : ""}`}>✕</span>)}
       </span>
     </span>
   );

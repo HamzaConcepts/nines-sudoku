@@ -3,7 +3,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  background: var(--paper);
+  background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -17,7 +17,7 @@ h2 { font-size: 22px; line-height: 28px; }
 p { margin: 0; }
 a { color: inherit; }
 button, input, select { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .overline {
   font-size: 12px; line-height: 16px; font-weight: 600;
@@ -34,7 +34,9 @@ button, input, select { font: inherit; color: inherit; }
   font-size: 14px; line-height: 20px; font-weight: 600;
   cursor: pointer; text-decoration: none; background: transparent; color: var(--ink);
 }
-.btn-primary { background: var(--ink); color: var(--paper); }
+.btn-primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn:not(.btn-primary):not(.btn-text):hover { background: var(--brand-soft); }
 .btn-text { border-color: transparent; padding: 0 var(--s2); }
 .btn-text:hover { text-decoration: underline; }
 .btn:disabled { opacity: 0.4; cursor: default; }
@@ -47,7 +49,7 @@ button, input, select { font: inherit; color: inherit; }
 .input:focus { outline: 2px solid var(--ink); outline-offset: -1px; border-color: var(--ink); }
 
 .page { max-width: 640px; margin: 0 auto; padding: var(--s5) var(--margin) 96px; display: flex; flex-direction: column; gap: var(--s5); }
-.card { background: var(--surface); border-radius: var(--radius); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
 .row { display: flex; align-items: center; gap: var(--s3); }
 .spacer { flex: 1; }
 .stack { display: flex; flex-direction: column; gap: var(--s3); }
@@ -68,7 +70,8 @@ button, input, select { font: inherit; color: inherit; }
 .seg { display: flex; border: 1px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
 .seg button { flex: 1; min-height: var(--touch); border: 0; background: transparent; cursor: pointer; font-size: 14px; font-weight: 600; }
 .seg button + button { border-left: 1px solid var(--ink); }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.seg button[aria-pressed="true"] { background: var(--seg-on, var(--brand)); color: var(--brand-ink); }
+.seg button:not([aria-pressed="true"]):hover { background: var(--brand-soft); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

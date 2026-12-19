@@ -7,6 +7,7 @@ import { useSettings } from "@/game/settings";
 import { badgeColour, OnlineStatus, Profile, useSession } from "@/lib/session";
 import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/client";
 import { syncSoloResults } from "@/lib/sync";
+import { sfx } from "@/game/sound";
 import s from "./Chrome.module.css";
 import { BellIcon, SettingsIcon } from "./Icons";
 
@@ -20,14 +21,26 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const [pending, setPending] = useState(0);
   const onlineChannel = useRef<RealtimeChannel | null>(null);
+  const subscribed = useRef(false);
+  const tracked = useRef("");
+  /** Presence messages are rate limited, so only send one when the status really changes. */
+  const trackStatus = async () => {
+    const status = location.pathname.startsWith("/match/") ? "in_game" : "online";
+    if (!onlineChannel.current || !subscribed.current || tracked.current === status) return;
+    tracked.current = status;
+    await onlineChannel.current.track({ status });
+  };
   const inGame = path.startsWith("/match/") || path.startsWith("/play");
 
-  // Theme
+  // Theme and palette
+  const palette = useSettings((x) => x.palette);
   useEffect(() => {
     const root = document.documentElement;
     if (theme === "system") delete root.dataset.theme;
     else root.dataset.theme = theme;
-  }, [theme]);
+    if (palette === "classic") root.dataset.palette = "classic";
+    else delete root.dataset.palette;
+  }, [theme, palette]);
 
   // Offline support
   useEffect(() => {
@@ -87,12 +100,11 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           const from = (data as unknown as { profiles?: { username: string } })?.profiles?.username ?? "A friend";
           const text = `${from} wants to play ${MODE[data?.mode] ?? ""}, ${LEVEL[data?.difficulty] ?? ""}`;
           st.toast({ id: `mr-${p.request_id}`, text, action: { label: "Join", href: `/lobby/${p.request_id}` }, requestId: p.request_id });
-          if (useSettings.getState().sound) beep(660);
+          sfx.request();
           if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification("Nines", { body: text, icon: "/icon.svg" });
         } else if (msg.event === "lobby") {
           st.bumpLobby(p.request_id);
         } else if (msg.event === "match_started") {
-          if (useSettings.getState().sound) beep(880);
           if (!location.pathname.startsWith(`/match/${p.match_id}`) && location.pathname.startsWith("/lobby/")) router.push(`/match/${p.match_id}`);
         }
       });
@@ -118,16 +130,18 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         useSession.getState().set({ online });
       });
       ch.subscribe(async (status) => {
-        if (status === "SUBSCRIBED") await ch!.track({ status: location.pathname.startsWith("/match/") ? "in_game" : "online" });
+        if (status === "SUBSCRIBED") {
+          subscribed.current = true;
+          tracked.current = "";
+          await trackStatus();
+        } else subscribed.current = false;
       });
       onlineChannel.current = ch;
     })();
     return () => { cancelled = true; onlineChannel.current = null; if (ch) void sb.removeChannel(ch); };
   }, [uid]);
 
-  useEffect(() => {
-    void onlineChannel.current?.track({ status: path.startsWith("/match/") ? "in_game" : "online" });
-  }, [path]);
+  useEffect(() => { void trackStatus(); }, [path]);
 
   // Inbox count: pending friend requests and open match invites.
   useEffect(() => {
@@ -156,7 +170,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       {!hideChrome && (
         <header className={s.top}>
           <div className={s.topInner}>
-            <Link href="/" className={s.logo}>Nines</Link>
+            <Link href="/" className={s.logo}><span className={s.mark} aria-hidden>{Array.from({ length: 9 }, (_, i) => <span key={i} />)}</span>Nines</Link>
             <nav className={s.links} aria-label="Main">
               {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.label}</Link>)}
             </nav>
@@ -195,18 +209,4 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       </div>
     </>
   );
-}
-
-function beep(freq: number) {
-  try {
-    const ctx = new AudioContext();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0.08, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.25);
-  } catch {}
 }

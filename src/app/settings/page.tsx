@@ -35,8 +35,15 @@ export default function SettingsPage() {
         <Toggle label="Highlight same digit" value={st.highlightSame} onChange={(v) => st.set({ highlightSame: v })} />
         <Toggle label="Show clock" value={st.showClock} onChange={(v) => st.set({ showClock: v })} />
         <Toggle label="Larger digits" value={st.largeDigits} onChange={(v) => st.set({ largeDigits: v })} />
-        <Toggle label="Sound" hint="Only for incoming match requests and match start" value={st.sound} onChange={(v) => st.set({ sound: v })} />
+        <Toggle label="Sounds" hint="Short dings for moves, mistakes, finished rows, reactions and requests" value={st.sound} onChange={(v) => st.set({ sound: v })} />
       </ul>
+      <section className="stack">
+        <p className="overline">Colours</p>
+        <div className="seg" role="group" aria-label="Colours">
+          <button aria-pressed={st.palette === "lively"} onClick={() => st.set({ palette: "lively" })}>Lively</button>
+          <button aria-pressed={st.palette === "classic"} onClick={() => st.set({ palette: "classic" })}>Classic</button>
+        </div>
+      </section>
       <section className="stack">
         <p className="overline">Theme</p>
         <div className="seg" role="group" aria-label="Theme">
