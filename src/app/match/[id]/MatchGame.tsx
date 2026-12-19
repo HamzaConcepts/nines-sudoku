@@ -16,7 +16,7 @@ import { useKeyboard } from "@/game/useKeyboard";
 import { sfx } from "@/game/sound";
 import { errorText } from "@/lib/errors";
 import { PLAYER_COLOURS, useSession } from "@/lib/session";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { fire, supabaseBrowser } from "@/lib/supabase/client";
 import { LEVELS } from "@/game/levels";
 
 interface Player {
@@ -106,8 +106,8 @@ export default function MatchGame() {
   // Heartbeat so the server knows we are still here.
   useEffect(() => {
     if (!st || st.match.status !== "playing") return;
-    void sb.rpc("heartbeat", { match_id: id });
-    const t = setInterval(() => void sb.rpc("heartbeat", { match_id: id }), 15000);
+    fire(sb.rpc("heartbeat", { match_id: id }));
+    const t = setInterval(() => fire(sb.rpc("heartbeat", { match_id: id })), 15000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st?.match.status, id, sb]);

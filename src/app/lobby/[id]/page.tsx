@@ -6,7 +6,7 @@ import { formatTime } from "@/components/Controls";
 import { SignInGate } from "@/components/SignInGate";
 import { errorText } from "@/lib/errors";
 import { useSession } from "@/lib/session";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { fire, supabaseBrowser } from "@/lib/supabase/client";
 import { LEVELS } from "@/game/levels";
 
 interface Lobby {
@@ -43,13 +43,13 @@ function LobbyView() {
   const hosting = Boolean(lobby && lobby !== "gone" && lobby.status === "open" && lobby.from_id === profile?.id);
   useEffect(() => {
     if (!hosting) return;
-    void sb.rpc("lobby_heartbeat", { request_id: id });
-    const t = setInterval(() => void sb.rpc("lobby_heartbeat", { request_id: id }), 10000);
+    fire(sb.rpc("lobby_heartbeat", { request_id: id }));
+    const t = setInterval(() => fire(sb.rpc("lobby_heartbeat", { request_id: id })), 10000);
     return () => {
       clearInterval(t);
       // Unmounting while still open means the host went elsewhere in the app.
       // (A closed tab is caught by the server after 45 seconds.)
-      void sb.rpc("cancel_match_request", { request_id: id });
+      fire(sb.rpc("cancel_match_request", { request_id: id }));
     };
   }, [hosting, id, sb]);
   useEffect(() => { if (lobby && lobby !== "gone" && lobby.status === "started" && lobby.match_id) router.replace(`/match/${lobby.match_id}`); }, [lobby, router]);
