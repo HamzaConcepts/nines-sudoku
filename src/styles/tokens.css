@@ -1,0 +1,65 @@
+/* Nines design tokens. Each colour has one job; see the design doc. */
+:root {
+  --paper: #ffffff;
+  --surface: #f7f7f5;
+  --ink: #121212;
+  --ink-muted: #5a5a5a;
+  --rule: #d9d9d6;
+  --selected: #ffda5c;
+  --peer: #f0f0ec;
+  --same-digit: #e4ecf7;
+  --you: #1f5fbf;
+  --p2: #c2410c;
+  --p3: #0f766e;
+  --p4: #7e3af2;
+  --error: #c8102e;
+  --success: #1a7f37;
+
+  --badge-1: #1f5fbf;
+  --badge-2: #c2410c;
+  --badge-3: #0f766e;
+  --badge-4: #7e3af2;
+  --badge-5: #a16207;
+  --badge-6: #be185d;
+
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-franklin), "Helvetica Neue", Arial, sans-serif;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --radius: 4px;
+  --shadow-sheet: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --margin: 16px;
+  --touch: 48px;
+  color-scheme: light;
+}
+
+@media (min-width: 600px) { :root { --margin: 24px; } }
+@media (min-width: 1024px) { :root { --margin: 32px; --touch: 40px; } }
+
+:root[data-theme="dark"] {
+  --paper: #121212;
+  --surface: #1e1e1e;
+  --ink: #f2f2f2;
+  --ink-muted: #a8a8a8;
+  --rule: #3a3a3a;
+  --selected: #6b5a12;
+  --peer: #262626;
+  --same-digit: #1f2c3f;
+  --you: #7fb0ff;
+  --p2: #ff9a62;
+  --p3: #4fd1c5;
+  --p4: #b794f6;
+  --error: #ff6b6b;
+  --success: #4ade80;
+  --badge-1: #7fb0ff; --badge-2: #ff9a62; --badge-3: #4fd1c5; --badge-4: #b794f6; --badge-5: #facc15; --badge-6: #f472b6;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121212; --surface: #1e1e1e; --ink: #f2f2f2; --ink-muted: #a8a8a8; --rule: #3a3a3a;
+    --selected: #6b5a12; --peer: #262626; --same-digit: #1f2c3f;
+    --you: #7fb0ff; --p2: #ff9a62; --p3: #4fd1c5; --p4: #b794f6; --error: #ff6b6b; --success: #4ade80;
+    --badge-1: #7fb0ff; --badge-2: #ff9a62; --badge-3: #4fd1c5; --badge-4: #b794f6; --badge-5: #facc15; --badge-6: #f472b6;
+    color-scheme: dark;
+  }
+}

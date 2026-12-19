@@ -1,0 +1,98 @@
+"use client";
+import { memo, ReactNode } from "react";
+import { bit, boxOf, colOf, rowOf } from "@/engine";
+import type { BoardState } from "@/game/model";
+import s from "./Board.module.css";
+
+export interface Cursor { cell: number; colour: string; initial: string }
+
+export interface BoardProps {
+  state: BoardState;
+  onSelect: (cell: number) => void;
+  highlightPeers?: boolean;
+  highlightSame?: boolean;
+  conflicts?: Set<number>;
+  colourOf?: (owner: string | null) => string | undefined;
+  cursors?: Cursor[];
+  shakeCell?: number | null;
+  sweepCells?: Set<number>;
+  hintCells?: Set<number>;
+  cover?: ReactNode;
+  largeDigits?: boolean;
+}
+
+function describe(state: BoardState, c: number): string {
+  const pos = `Row ${rowOf(c) + 1}, column ${colOf(c) + 1}`;
+  const v = state.values[c];
+  if (state.givens[c]) return `${pos}, given ${v}`;
+  if (v) return `${pos}, ${v}${state.check[c] === "wrong" ? ", wrong" : ""}`;
+  const notes = [];
+  for (let d = 1; d <= 9; d++) if (state.notes[c] & bit(d)) notes.push(d);
+  return `${pos}, empty${notes.length ? `, notes ${notes.join(", ")}` : ""}`;
+}
+
+export const Board = memo(function Board(p: BoardProps) {
+  const { state } = p;
+  const sel = state.selected;
+  const selDigit = sel !== null ? state.values[sel] : 0;
+  const cursorAt = new Map((p.cursors ?? []).map((x) => [x.cell, x]));
+
+  return (
+    <div className={s.wrap} style={{ ["--digit-scale" as string]: p.largeDigits ? 0.68 : 0.58 }}>
+      <div className={s.board} role="grid" aria-label="Sudoku board" aria-rowcount={9} aria-colcount={9}>
+        {Array.from({ length: 9 }, (_, r) => (
+          <div role="row" key={r} style={{ display: "contents" }}>
+            {Array.from({ length: 9 }, (_, col) => {
+              const c = r * 9 + col;
+              const v = state.values[c];
+              const cls = [s.cell];
+              if (col % 3 === 2 && col < 8) cls.push(s.colBox);
+              if (col === 8) cls.push(s.lastCol);
+              if (r % 3 === 2 && r < 8) cls.push(s.rowBox);
+              if (r === 8) cls.push(s.lastRow);
+              if (c === sel) cls.push(s.selected);
+              else if (selDigit && p.highlightSame !== false && v === selDigit) cls.push(s.same);
+              else if (sel !== null && p.highlightPeers !== false && (rowOf(c) === rowOf(sel) || colOf(c) === colOf(sel) || boxOf(c) === boxOf(sel))) cls.push(s.peer);
+              if (state.givens[c]) cls.push(s.given);
+              if (state.check[c] === "wrong") cls.push(s.wrong);
+              if (state.check[c] === "pending") cls.push(s.pending);
+              if (p.conflicts?.has(c) && !state.givens[c]) cls.push(s.conflict);
+              if (p.shakeCell === c) cls.push(s.shake);
+              if (p.sweepCells?.has(c)) cls.push(s.sweep);
+              if (p.hintCells?.has(c)) cls.push(s.hint);
+              const colour = !state.givens[c] && v && state.check[c] !== "wrong" ? p.colourOf?.(state.owner[c]) : undefined;
+              const cur = cursorAt.get(c);
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  role="gridcell"
+                  tabIndex={c === (sel ?? 0) ? 0 : -1}
+                  aria-selected={c === sel}
+                  aria-label={describe(state, c)}
+                  className={cls.join(" ")}
+                  style={colour ? { color: colour } : undefined}
+                  onPointerDown={(e) => { e.preventDefault(); p.onSelect(c); }}
+                  onClick={() => p.onSelect(c)}
+                  data-cell={c}
+                >
+                  {v ? <span className={s.digit}>{v}</span> : state.notes[c] ? (
+                    <span className={s.notes} aria-hidden>
+                      {Array.from({ length: 9 }, (_, i) => <span key={i}>{state.notes[c] & bit(i + 1) ? i + 1 : ""}</span>)}
+                    </span>
+                  ) : null}
+                  {cur && (
+                    <span className={s.cursor} style={{ borderColor: cur.colour }} aria-hidden>
+                      <span className={s.cursorTag} style={{ background: cur.colour }}>{cur.initial}</span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+        {p.cover && <div className={s.cover}>{p.cover}</div>}
+      </div>
+    </div>
+  );
+});

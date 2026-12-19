@@ -1,0 +1,81 @@
+"use client";
+import s from "./Game.module.css";
+import { EraseIcon, GridIcon, HintIcon, NotesIcon, UndoIcon } from "./Icons";
+
+export function NumberPad(p: { remaining: number[]; notesMode: boolean; onDigit: (d: number) => void }) {
+  return (
+    <div className={s.pad} role="group" aria-label="Number pad">
+      {Array.from({ length: 9 }, (_, i) => {
+        const d = i + 1;
+        const left = Math.max(0, p.remaining[d]);
+        return (
+          <button
+            key={d}
+            type="button"
+            className={`${s.key} ${p.notesMode ? s.keyNotes : ""}`}
+            disabled={left === 0}
+            onClick={() => p.onDigit(d)}
+            aria-label={`${d}, ${left} left`}
+          >
+            {d}
+            <span className={s.count} aria-hidden>{left}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface ToolBarProps {
+  notesMode: boolean;
+  onUndo: () => void;
+  onErase: () => void;
+  onNotes: () => void;
+  onHint?: () => void;
+  hintDisabled?: boolean;
+  onAutoNotes?: () => void;
+}
+
+export function ToolBar(p: ToolBarProps) {
+  const tools = 3 + (p.onHint ? 1 : 0) + (p.onAutoNotes ? 1 : 0);
+  return (
+    <div className={s.tools} style={{ ["--tool-count" as string]: tools }} role="toolbar" aria-label="Tools">
+      <button type="button" className={s.tool} onClick={p.onUndo}><UndoIcon />Undo</button>
+      <button type="button" className={s.tool} onClick={p.onErase}><EraseIcon />Erase</button>
+      <button type="button" className={`${s.tool} ${p.notesMode ? s.toolOn : ""}`} aria-pressed={p.notesMode} onClick={p.onNotes}>
+        <NotesIcon />Notes {p.notesMode ? "on" : "off"}
+      </button>
+      {p.onAutoNotes && <button type="button" className={s.tool} onClick={p.onAutoNotes}><GridIcon />Auto-notes</button>}
+      {p.onHint && <button type="button" className={s.tool} onClick={p.onHint} disabled={p.hintDisabled}><HintIcon />Hint</button>}
+    </div>
+  );
+}
+
+export function MistakeCounter(p: { mistakes: number; limit: number }) {
+  if (!p.limit) return null;
+  return (
+    <span className={s.mistakes}>
+      Mistakes {p.mistakes}/{p.limit}
+      <span className={s.marks} aria-hidden>
+        {Array.from({ length: p.limit }, (_, i) => <span key={i} className={`${s.mark} ${i < p.mistakes ? s.markOn : ""}`} />)}
+      </span>
+    </span>
+  );
+}
+
+export function formatTime(ms: number): string {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  const ss = String(sec).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+export function Clock(p: { ms: number; limitMs?: number; className?: string }) {
+  const shown = p.limitMs ? p.limitMs - p.ms : p.ms;
+  const warn = p.limitMs ? shown <= 60_000 : false;
+  return (
+    <span className={`${s.clock} ${warn ? s.clockWarn : ""} ${p.className ?? ""}`} role="timer" aria-live="off">
+      {formatTime(shown)}
+    </span>
+  );
+}
