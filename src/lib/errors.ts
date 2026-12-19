@@ -15,6 +15,9 @@ const MESSAGES: Record<string, string> = {
   not_signed_in: "Please sign in again.",
   nobody_joined: "Nobody has joined yet.",
   no_pauses_left: "You have used all three pauses.",
+  finish_your_match: "Finish or leave the match you're in first.",
+  difficulty_invalid: "Pick a level.",
+  match_not_playing: "This match has ended.",
 };
 export function errorText(e: { message?: string } | null | undefined): string {
   if (!e?.message) return "Something went wrong. Try again.";

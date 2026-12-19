@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "@/components/Board";
 import { Clock, formatTime, MistakeCounter, NumberPad, ToolBar } from "@/components/Controls";
 import s from "@/components/Game.module.css";
-import { BackIcon, PauseIcon } from "@/components/Icons";
+import { BackIcon, MoreIcon, PauseIcon } from "@/components/Icons";
+import { Sheet } from "@/components/Sheet";
 import { Difficulty, DIFFICULTIES, findHint, TECHNIQUE_NAME, UNITS, CELL_UNITS } from "@/engine";
 import * as M from "@/game/model";
 import { useSettings } from "@/game/settings";
@@ -13,8 +14,13 @@ import { clearSolo, LevelStats, loadSolo, newSolo, recordLocal, SoloSave, storeS
 import { useKeyboard } from "@/game/useKeyboard";
 import { sfx } from "@/game/sound";
 import { syncSoloResults } from "@/lib/sync";
+import { buzz, shareText, useWakeLock } from "@/game/qol";
+import { signInWithGoogle } from "@/lib/auth";
+import { useSession } from "@/lib/session";
+import { supabaseConfigured } from "@/lib/supabase/client";
+import { LEVELS } from "@/game/levels";
 
-const LEVEL_NAME: Record<Difficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
+const LEVEL_NAME: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
 export default function SoloGame() {
   const router = useRouter();
@@ -31,6 +37,8 @@ export default function SoloGame() {
   const [result, setResult] = useState<{ best: boolean; stats: LevelStats } | null>(null);
   const [announce, setAnnounce] = useState("");
   const [help, setHelp] = useState(false);
+  const [sheet, setSheet] = useState<null | "menu" | "restart" | "end">(null);
+  const [revealed, setRevealed] = useState<Set<number> | null>(null);
   const lastTick = useRef<number>(0);
 
   // Start or resume.
@@ -50,7 +58,8 @@ export default function SoloGame() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const playing = save?.status === "playing" && !paused && !notQuite;
+  const playing = save?.status === "playing" && !paused && !notQuite && !sheet;
+  useWakeLock(save?.status === "playing" && !paused);
 
   // Clock: counts only while visible and not paused.
   useEffect(() => {
@@ -78,15 +87,15 @@ export default function SoloGame() {
   const solution = useMemo(() => (save ? [...save.solution].map(Number) : []), [save]);
   const limit = save?.unranked ? 0 : settings.soloMistakes;
 
-  const finish = useCallback((sv: SoloSave, won: boolean, ms: number) => {
-    const done: SoloSave = { ...sv, status: won ? "solved" : "failed", elapsedMs: ms };
+  const finish = useCallback((sv: SoloSave, won: boolean, ms: number, gaveUp = false) => {
+    const done: SoloSave = { ...sv, status: won ? "solved" : gaveUp ? "ended" : "failed", elapsedMs: ms };
     setSave(done);
     if (!sv.unranked) {
       const r = recordLocal({ id: sv.id, difficulty: sv.difficulty, elapsedMs: ms, mistakes: sv.mistakes, hints: sv.hints, won, finishedAt: Date.now() });
       setResult(r);
       void syncSoloResults();
     } else setResult(null);
-    if (won) sfx.solved(); else sfx.lost();
+    if (won) { sfx.solved(); buzz([30, 60, 30]); } else if (!gaveUp) { sfx.lost(); buzz(200); }
     if (won) {
       setSweep(new Set(Array.from({ length: 81 }, (_, i) => i)));
       setAnnounce(`Solved in ${formatTime(ms)}`);
@@ -105,7 +114,7 @@ export default function SoloGame() {
         sv = { ...sv, mistakes: sv.mistakes + 1 };
         setShake(null); requestAnimationFrame(() => setShake(cell));
         setAnnounce(`Mistake, ${sv.mistakes} of ${limit}`);
-        if (sv.mistakes < limit) sfx.wrong();
+        if (sv.mistakes < limit) { sfx.wrong(); buzz(80); }
         setSave(sv);
         setBoard(b);
         if (sv.mistakes >= limit) finish(sv, false, elapsed);
@@ -165,13 +174,46 @@ export default function SoloGame() {
     setAnnounce(text);
   };
 
+  /** Clear every digit and note the player entered. Time, mistakes and hints stay. */
+  const restart = () => {
+    if (!board) return;
+    setBoard({ ...M.newBoard(board.givens), notesMode: board.notesMode });
+    setHint(null); setNotQuite(null); setSheet(null); setPaused(false);
+    setAnnounce("Puzzle restarted");
+  };
+
+  /** Give up: show the solution and end the game. Counts as a loss for the streak. */
+  const endGame = () => {
+    if (!board || !save) return;
+    const shown = reveal();
+    finish(save, false, elapsed, true);
+    setAnnounce(`Game ended. ${shown} cells revealed.`);
+  };
+
+  /** Fill every wrong or empty cell with the solution and highlight them. */
+  const reveal = () => {
+    if (!board) return 0;
+    const shown = new Set<number>();
+    const values = board.values.slice();
+    const check = board.check.slice();
+    for (let c = 0; c < 81; c++) {
+      if (board.givens[c]) continue;
+      if (values[c] !== solution[c]) { shown.add(c); values[c] = solution[c]; check[c] = "none"; }
+      else check[c] = "correct";
+    }
+    setBoard({ ...board, values, check, notes: new Array(81).fill(0), selected: null });
+    setRevealed(shown);
+    setHint(null); setNotQuite(null); setSheet(null); setPaused(false);
+    return shown.size;
+  };
+
   useKeyboard({
     move: (dr, dc) => setBoard((b) => (b ? { ...b, selected: M.moveSelection(b, dr, dc) } : b)),
     digit: (d, shift) => onDigit(d, shift),
     toggleNotes, erase, undo,
     pause: () => save?.status === "playing" && setPaused((p) => !p),
     help: () => setHelp((h) => !h),
-  });
+  }, !sheet);
 
   if (!save || !board) return <main className={s.screen} />;
 
@@ -181,17 +223,22 @@ export default function SoloGame() {
     <>
       <h2>Paused</h2>
       <button className="btn btn-primary" onClick={() => setPaused(false)} autoFocus>Resume</button>
+      <button className="btn" onClick={() => setSheet("restart")}>Restart puzzle</button>
+      <button className="btn btn-text" onClick={() => setSheet("end")}>End game</button>
     </>
   ) : save.status === "failed" ? (
     <>
       <h2>Game over</h2>
       <p className="muted">You reached the mistake limit.</p>
       <button className="btn btn-primary" onClick={() => { setSave({ ...save, status: "playing", unranked: true }); }}>Keep going (unranked)</button>
-      <button className="btn" onClick={() => router.push(`/play?d=${save.difficulty}&new=1`)}>New puzzle</button>
+      <button className="btn" onClick={() => { window.location.href = `/play?d=${save.difficulty}&new=1`; }}>New puzzle</button>
+      <button className="btn btn-text" onClick={() => { reveal(); setSave({ ...save, status: "ended" }); }}>Show solution</button>
     </>
   ) : save.status === "solved" ? (
     <Results save={save} result={result} onNew={(d) => { window.location.href = `/play?d=${d}&new=1`; }} />
   ) : null;
+  // After giving up, the solved board stays visible with a small summary below it.
+  const ended = save.status === "ended";
 
   return (
     <main className={s.screen}>
@@ -199,12 +246,14 @@ export default function SoloGame() {
         <div className={s.topLeft}>
           <Link href="/" className={s.iconBtn} aria-label="Back to home"><BackIcon /></Link>
           <span className={s.title}>{LEVEL_NAME[save.difficulty]}</span>
+          <span className="sr-only">, {LEVELS[save.difficulty].plain}</span>
         </div>
         {settings.showClock ? <Clock ms={elapsed} className={s.topClock} /> : <span />}
         <div className={s.topRight}>
           {!done && (
             <button className={s.iconBtn} onClick={() => setPaused((p) => !p)} aria-label={paused ? "Resume" : "Pause"}><PauseIcon /></button>
           )}
+          <button className={s.iconBtn} onClick={() => setSheet("menu")} aria-label="Game menu" aria-haspopup="dialog"><MoreIcon /></button>
         </div>
       </header>
       <div className={s.body}>
@@ -218,9 +267,9 @@ export default function SoloGame() {
             colourOf={() => "var(--you)"}
             shakeCell={shake}
             sweepCells={sweep}
-            hintCells={hint?.focus}
             largeDigits={settings.largeDigits}
-            cover={paused || done ? cover : null}
+            hintCells={hint?.focus ?? revealed ?? undefined}
+            cover={paused || (done && !ended) ? cover : null}
           />
         </div>
         <div className={s.side}>
@@ -231,6 +280,12 @@ export default function SoloGame() {
             {save.hints > 0 && <span className="muted">Hints {save.hints}</span>}
           </div>
           {hint && <div className={s.banner} role="status">{hint.text}</div>}
+          {ended && (
+            <div className={s.banner} role="status">
+              Game ended. The {revealed?.size ?? 0} highlighted {revealed?.size === 1 ? "cell was" : "cells were"} filled in for you.{" "}
+              <button className="btn btn-text" onClick={() => { window.location.href = `/play?d=${save.difficulty}&new=1`; }}>New puzzle</button>
+            </div>
+          )}
           {notQuite && (
             <div className={s.banner} role="alert">
               Not quite: {notQuite.length} {notQuite.length === 1 ? "cell is" : "cells are"} wrong.{" "}
@@ -254,12 +309,47 @@ export default function SoloGame() {
           {help && <KeyHelp onClose={() => setHelp(false)} />}
         </div>
       </div>
+      {sheet === "menu" && (
+        <Sheet label="Game menu" onClose={() => setSheet(null)}>
+          <h2>{LEVEL_NAME[save.difficulty]}</h2>
+          {!done && <button className="btn btn-block" onClick={() => setSheet("restart")}>Restart puzzle</button>}
+          {!done && <button className="btn btn-block" onClick={() => setSheet("end")}>End game and show solution</button>}
+          <button className="btn btn-block" onClick={() => { window.location.href = `/play?d=${save.difficulty}&new=1`; }}>New puzzle</button>
+          <Link className="btn btn-block" href="/rules">How to play</Link>
+          <button className="btn btn-block" onClick={() => { setSheet(null); setHelp(true); }}>Keyboard shortcuts</button>
+          <button className="btn btn-text btn-block" onClick={() => setSheet(null)}>Close</button>
+        </Sheet>
+      )}
+      {sheet === "restart" && (
+        <Sheet label="Restart puzzle" onClose={() => setSheet(null)}>
+          <h2>Restart this puzzle?</h2>
+          <p className="muted">Clears your digits and notes. The clock, mistakes and hints stay as they are.</p>
+          <button className="btn btn-primary btn-block" onClick={restart}>Restart</button>
+          <button className="btn btn-block" onClick={() => setSheet(null)}>Cancel</button>
+        </Sheet>
+      )}
+      {sheet === "end" && (
+        <Sheet label="End game" onClose={() => setSheet(null)}>
+          <h2>End this game?</h2>
+          <p className="muted">{save.unranked ? "The solution will be shown." : "The solution will be shown, and it counts as a loss, so your streak resets."}</p>
+          <button className="btn btn-primary btn-block" onClick={endGame}>End game</button>
+          <button className="btn btn-block" onClick={() => setSheet(null)}>Keep playing</button>
+        </Sheet>
+      )}
       <div className="sr-only" aria-live="polite">{announce}</div>
     </main>
   );
 }
 
 function Results({ save, result, onNew }: { save: SoloSave; result: { best: boolean; stats: LevelStats } | null; onNew: (d: Difficulty) => void }) {
+  const { ready, user } = useSession();
+  const [shared, setShared] = useState("");
+  const guest = ready && !user && supabaseConfigured;
+  const share = async () => {
+    const text = `Nines · ${LEVEL_NAME[save.difficulty]} · solved in ${formatTime(save.elapsedMs)} · ${save.mistakes} ${save.mistakes === 1 ? "mistake" : "mistakes"}${save.hints ? ` · ${save.hints} ${save.hints === 1 ? "hint" : "hints"}` : ""}`;
+    const r = await shareText(text);
+    setShared(r === "copied" ? "Copied" : r === "shared" ? "Shared" : "");
+  };
   return (
     <>
       <p className="overline">{LEVEL_NAME[save.difficulty]}</p>
@@ -269,7 +359,15 @@ function Results({ save, result, onNew }: { save: SoloSave; result: { best: bool
         {result?.best ? " · Personal best" : ""}
         {result ? ` · Streak ${result.stats.streak}` : ""}
       </p>
-      <button className="btn btn-primary" onClick={() => onNew(save.difficulty)} autoFocus>New puzzle</button>
+      {guest && result && (
+        <div className="card stack" style={{ gap: 8, maxWidth: 340 }}>
+          <strong>Save your streak</strong>
+          <p className="muted" style={{ fontSize: 14 }}>Sign in to keep your {result.stats.streak > 1 ? `${result.stats.streak}-game streak` : "results"} and play with friends. Games you played here come with you.</p>
+          <button className="btn btn-primary" onClick={() => signInWithGoogle("/")}>Continue with Google</button>
+        </div>
+      )}
+      <button className={`btn ${guest ? "" : "btn-primary"}`} onClick={() => onNew(save.difficulty)} autoFocus={!guest}>New puzzle</button>
+      <button className="btn" onClick={share} aria-live="polite">{shared || "Share result"}</button>
       <Link className="btn btn-text" href="/">Home</Link>
     </>
   );

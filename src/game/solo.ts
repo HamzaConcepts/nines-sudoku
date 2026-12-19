@@ -13,7 +13,7 @@ export interface SoloSave {
   elapsedMs: number;
   mistakes: number;
   hints: number;
-  status: "playing" | "solved" | "failed";
+  status: "playing" | "solved" | "failed" | "ended";
   unranked: boolean;
   startedAt: number;
 }
@@ -60,7 +60,7 @@ export function loadStats(): Record<Difficulty, LevelStats> {
   const empty = (): LevelStats => ({ games: 0, wins: 0, bestMs: null, totalMs: 0, streak: 0, bestStreak: 0 });
   let s: Partial<Record<Difficulty, LevelStats>> = {};
   try { s = JSON.parse(localStorage.getItem(STATS) ?? "{}"); } catch {}
-  return { easy: s.easy ?? empty(), medium: s.medium ?? empty(), hard: s.hard ?? empty(), expert: s.expert ?? empty() };
+  return { snack: s.snack ?? empty(), easy: s.easy ?? empty(), medium: s.medium ?? empty(), hard: s.hard ?? empty(), expert: s.expert ?? empty() };
 }
 
 /** Record a finished game locally; returns whether it was a personal best. */

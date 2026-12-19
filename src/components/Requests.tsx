@@ -5,6 +5,7 @@ import { errorText } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { Badge } from "./Badge";
+import { LEVELS } from "@/game/levels";
 
 export interface IncomingMatch {
   id: string; mode: string; difficulty: string; expires_at: string; status: string; created_at: string;
@@ -13,7 +14,7 @@ export interface IncomingMatch {
 }
 
 const MODE: Record<string, string> = { versus: "Versus", coop: "Co-op" };
-const LEVEL: Record<string, string> = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
+const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
 /** Match requests sent to me, newest first. `all` includes closed ones from the last 24 hours. */
 export function useIncomingMatches(all = false) {

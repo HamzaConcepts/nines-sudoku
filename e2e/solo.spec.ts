@@ -1,0 +1,74 @@
+import { expect, Page, test } from "@playwright/test";
+
+/** Read the running solo game's solution and the blanks from local storage. */
+async function game(page: Page) {
+  return page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("nines-solo")!);
+    return { solution: [...s.solution].map(Number) as number[], givens: s.board.givens as number[] };
+  });
+}
+
+async function startSnack(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Snack Size" }).click();
+  await expect(page.getByText("Only 18 blanks")).toBeVisible();
+  await page.getByRole("button", { name: "Play solo" }).click();
+  await expect(page.getByRole("grid", { name: "Sudoku board" })).toBeVisible();
+}
+
+test("home lists the five levels with their names", async ({ page }) => {
+  await page.goto("/");
+  for (const name of ["Snack Size", "Sunday Stroll", "Brain Jog", "Sweaty Palms", "Galaxy Brain"]) {
+    await expect(page.getByRole("button", { name })).toBeVisible();
+  }
+});
+
+test("a Snack Size game has 18 blanks and can be solved", async ({ page }) => {
+  await startSnack(page);
+  const { solution, givens } = await game(page);
+  const blanks = givens.map((g, i) => (g ? -1 : i)).filter((i) => i >= 0);
+  expect(blanks).toHaveLength(18);
+  for (const c of blanks) {
+    await page.getByRole("gridcell").nth(c).click();
+    await page.getByRole("button", { name: new RegExp(`^${solution[c]}, \\d+ left$`) }).click();
+  }
+  await expect(page.getByRole("heading", { name: /Solved in/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share result" })).toBeVisible();
+});
+
+test("a wrong digit is a strike; notes are not", async ({ page }) => {
+  await startSnack(page);
+  const { solution, givens } = await game(page);
+  const c = givens.findIndex((g) => !g);
+  const wrong = solution[c] === 9 ? 1 : solution[c] + 1;
+  await page.getByRole("gridcell").nth(c).click();
+  await page.getByRole("button", { name: /^Notes/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^${wrong}, `) }).click();
+  await expect(page.getByLabel("Mistakes 0 of 3")).toBeVisible();
+  await page.getByRole("button", { name: /^Notes/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^${wrong}, `) }).click();
+  await expect(page.getByLabel("Mistakes 1 of 3")).toBeVisible();
+});
+
+test("ending a game shows the solution and restart clears the board", async ({ page }) => {
+  await startSnack(page);
+  const { solution, givens } = await game(page);
+  const c = givens.findIndex((g) => !g);
+  await page.getByRole("gridcell").nth(c).click();
+  await page.getByRole("button", { name: new RegExp(`^${solution[c]}, `) }).click();
+  await page.getByRole("button", { name: "Game menu" }).click();
+  await page.getByRole("button", { name: "Restart puzzle" }).click();
+  await page.getByRole("button", { name: "Restart", exact: true }).click();
+  await expect(page.getByRole("gridcell").nth(c)).not.toContainText(String(solution[c]));
+  await page.getByRole("button", { name: "Game menu" }).click();
+  await page.getByRole("button", { name: "End game and show solution" }).click();
+  await page.getByRole("button", { name: "End game", exact: true }).click();
+  await expect(page.getByText(/Game ended\. The 18 highlighted cells/)).toBeVisible();
+});
+
+test("rules explain strikes and winning", async ({ page }) => {
+  await page.goto("/rules");
+  await expect(page.getByRole("heading", { name: "What counts as a strike" })).toBeVisible();
+  await expect(page.getByText("Notes (the small pencil marks)")).toBeVisible();
+  await expect(page.getByText(/Resigning always counts as a loss/)).toBeVisible();
+});

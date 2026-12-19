@@ -8,8 +8,9 @@ import { errorText } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useFriends } from "@/lib/useFriends";
+import { LEVELS } from "@/game/levels";
 
-const LEVEL: Record<Difficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
+const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 interface Choice { mode: "versus" | "coop"; difficulty: Difficulty; versusMistakes: 1 | 3; coopMistakes: 3 | 5; timeLimit: 0 | 10 | 20 | 30 }
 const DEFAULT: Choice = { mode: "versus", difficulty: "medium", versusMistakes: 3, coopMistakes: 3, timeLimit: 0 };
 
@@ -80,7 +81,7 @@ function Invite() {
       </section>
       <section className="stack">
         <p className="overline">Difficulty</p>
-        <div className="seg" role="group" aria-label="Difficulty">
+        <div className="seg seg-wrap" role="group" aria-label="Difficulty">
           {DIFFICULTIES.map((d) => <button key={d} aria-pressed={c.difficulty === d} onClick={() => update({ difficulty: d })} style={{ ["--seg-on" as string]: `var(--lvl-${d})` }}>{LEVEL[d]}</button>)}
         </div>
         <p className="overline">{c.mode === "versus" ? "Mistakes allowed (each)" : "Mistakes allowed (team)"}</p>
