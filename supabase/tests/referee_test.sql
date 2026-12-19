@@ -191,3 +191,10 @@ reset role;
 update public.match_requests set expires_at = now() - interval '1 second' where status = 'open';
 select private.sweep_requests();
 do $$ begin assert not exists (select 1 from public.match_requests where status = 'open'), 'expired'; end $$;
+
+-- are_friends only answers about the caller's own friendships.
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert not public.are_friends('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222'), 'no peeking';
+  assert public.are_friends('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111');
+end $$;
