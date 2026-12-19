@@ -230,3 +230,65 @@ reset role;
 do $$ begin
   assert (select outcome from public.match_players where match_id = (select v from t_ids where k = 'd') and user_id = '22222222-2222-2222-2222-222222222222') is null, 'back in';
 end $$;
+
+-- Busy check: no new request while still playing ('d' is a live co-op match for 1 and 2).
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select pg_temp.expect_error($q$select public.create_match_request(array['33333333-3333-3333-3333-333333333333']::uuid[], 'versus', 'snack', 3)$q$, 'finish_your_match');
+select public.forfeit_match((select v from t_ids where k = 'd'));
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.forfeit_match((select v from t_ids where k = 'd'));
+
+-- Snack Size versus, resigned straight away: still a loss (not void), then a rematch both ways.
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'snack', 3);
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+insert into t_ids select 's', public.respond_match_request((select request_id from public.match_invitees i join public.match_requests r on r.id = i.request_id where user_id = auth.uid() and r.status = 'open'), true);
+do $$ declare m public.matches := (select m from public.matches m where id = (select v from t_ids where k = 's')); begin
+  assert m.difficulty = 'snack' and m.empty_cells = 18, 'snack has 18 blanks';
+  assert length(replace(m.givens, '0', '')) = 63;
+end $$;
+select public.resign_match((select v from t_ids where k = 's'));
+reset role;
+do $$ declare m public.matches := (select m from public.matches m where id = (select v from t_ids where k = 's')); begin
+  assert m.status = 'finished' and m.result = 'resigned', 'resigned';
+  assert m.winner_id = '11111111-1111-1111-1111-111111111111', 'other player wins';
+  assert (select outcome from public.match_players where match_id = m.id and user_id = '22222222-2222-2222-2222-222222222222') = 'lost';
+end $$;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+insert into t_ids select 'r1', public.rematch((select v from t_ids where k = 's'));
+reset role;
+do $$ begin assert exists (select 1 from realtime.messages where event = 'rematch_offer'), 'rematch offered on the match topic'; end $$;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+insert into t_ids select 'r2', public.rematch((select v from t_ids where k = 's'));
+reset role;
+do $$ begin
+  assert (select v from t_ids where k = 'r1') = (select v from t_ids where k = 'r2'), 'second rematch joins the first';
+  assert (select status from public.match_requests where id = (select v from t_ids where k = 'r1')) = 'started';
+end $$;
+
+-- A host who leaves the lobby: the request is cancelled after 45 s without a heartbeat.
+update public.matches set status = 'finished' where status = 'playing';
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+insert into t_ids select 'h', public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'easy', 3);
+select public.lobby_heartbeat((select v from t_ids where k = 'h'));
+reset role;
+select private.sweep_requests();
+do $$ begin assert (select status from public.match_requests where id = (select v from t_ids where k = 'h')) = 'open'; end $$;
+update public.match_requests set host_seen = now() - interval '1 minute' where id = (select v from t_ids where k = 'h');
+select private.sweep_requests();
+do $$ begin assert (select status from public.match_requests where id = (select v from t_ids where k = 'h')) = 'cancelled', 'host gone'; end $$;
+
+-- Push: a subscribed player gets a queued push for a match request; others don't.
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.save_push_subscription('https://push.example/abc', 'p', 'a');
+select pg_temp.expect_error($q$select public.push_config()$q$, 'permission denied for function push_config');
+do $$ begin assert (select count(*) from public.push_subscriptions) = 0, 'subscriptions are not readable'; end $$;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'expert', 3);
+reset role;
+do $$ declare c net.calls := (select c from net.calls c order by id desc limit 1); begin
+  assert c.body->>'user_id' = '22222222-2222-2222-2222-222222222222', 'push queued';
+  assert c.body->>'body' like '% wants to play Versus, Galaxy Brain.', c.body->>'body';
+  assert c.headers->>'x-push-secret' = (select value from private.app_config where key = 'push_secret');
+  assert (select count(*) from net.calls) = 1, 'only subscribed players get pushes';
+end $$;

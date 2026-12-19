@@ -31,7 +31,7 @@ To turn on accounts and multiplayer, copy `.env.example` to `.env.local` and fil
    npx supabase link --project-ref <your-project-ref>
    npx supabase db push
    ```
-   This creates every table, security rule and referee function, loads 1,600 graded puzzles, and schedules the cleanup jobs.
+   This creates every table, security rule and referee function, loads 1,700 graded puzzles, and schedules the cleanup jobs.
    (Without the CLI you can paste each file in `supabase/migrations/` into the SQL editor, in name order.)
 
 ### 2. Google sign-in
@@ -47,6 +47,13 @@ To turn on accounts and multiplayer, copy `.env.example` to `.env.local` and fil
 2. Add environment variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `CRON_SECRET` (any long random string).
 3. Deploy. Every push to `main` deploys again, and every pull request gets a preview link.
 4. A daily Vercel Cron job calls `/api/keep-alive`, so the free Supabase project never pauses for inactivity.
+
+### 4. Notifications when the app is closed (optional)
+Friend and match requests also arrive as phone or desktop notifications when Nines is closed. The database calls a small Edge Function, `supabase/functions/push`, through `pg_net`.
+1. Deploy it with verification off (it checks its own shared secret): `npx supabase functions deploy push --no-verify-jwt`.
+2. If your project ref isn't `vgxtdoovbrfqfsonrvwy`, update the `push_url` row in `private.app_config` to `https://<your-project-ref>.supabase.co/functions/v1/push`.
+3. Open the function's URL once in a browser. It makes its VAPID key pair and stores it in the database, so there are no keys to copy.
+Players turn it on in **Settings → Notifications**. On iPhone it works only after adding Nines to the Home Screen.
 
 Then send your friends the Vercel link. They sign in with Google, pick a username, and add each other.
 
@@ -70,6 +77,8 @@ The server owns every match: the solution lives in a private schema, `submit_mov
 | `npm run dev` | Local app at http://localhost:3000 |
 | `npm test` | Engine unit tests (Vitest) |
 | `npm run lint` | Type check |
+| `npm run e2e` | Browser tests: solo games and an accessibility check (axe) on phone and desktop sizes |
 | `npm run build` | Production build |
 | `npx tsx scripts/pack.ts 60 400` | Regenerate the offline pack and the puzzle library migration |
+| `npx tsx scripts/pack.ts 60 100 snack out.sql` | Regenerate only some levels (here Snack Size) into a new migration |
 | `scripts/test-db.sh` | Run the database tests on a throwaway local Postgres (Linux/macOS) |

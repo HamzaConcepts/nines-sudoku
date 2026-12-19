@@ -1,6 +1,6 @@
 // Nines service worker: keeps the app shell and solo game available offline.
-const CACHE = "nines-v1";
-const SHELL = ["/", "/play", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "nines-v2";
+const SHELL = ["/", "/play", "/rules", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -31,4 +31,27 @@ self.addEventListener("fetch", (e) => {
       return res;
     }).catch(() => caches.match(req).then((hit) => hit || caches.match("/play"))));
   }
+});
+
+// Push: friend and match requests while Nines is closed or in the background.
+// When a Nines window is on screen, the app shows its own toast, so stay quiet.
+self.addEventListener("push", (e) => {
+  let data = {};
+  try { data = e.data ? e.data.json() : {}; } catch { data = { title: "Nines", body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+    if (wins.some((w) => w.visibilityState === "visible" && w.focused)) return;
+    return self.registration.showNotification(data.title || "Nines", {
+      body: data.body || "", tag: data.tag, renotify: Boolean(data.tag), icon: "/icon.svg", badge: "/icon.svg",
+      data: { url: data.url || "/" },
+    });
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+    const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    if (win) return win.focus().then((w) => (w || win).navigate(url));
+    return self.clients.openWindow(url);
+  }));
 });

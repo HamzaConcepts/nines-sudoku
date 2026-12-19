@@ -19,3 +19,8 @@ grant select on all tables in schema public to anon, authenticated;
 alter default privileges in schema public grant select on tables to anon, authenticated;
 alter default privileges in schema public grant execute on functions to anon, authenticated;
 grant usage on all sequences in schema realtime to authenticated;
+-- pg_net stand-in: records requests instead of sending them.
+create schema net;
+create table net.calls (id bigserial primary key, url text, body jsonb, headers jsonb);
+create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language sql as $$
+  insert into net.calls (url, body, headers) values (url, body, headers) returning id $$;

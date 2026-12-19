@@ -32,6 +32,7 @@
   --p4: #9333EA;
   --error: #DC2626;
   --success: #15803D;
+  --lvl-snack: #BE185D;
   --lvl-easy: #15803D;
   --lvl-medium: #2563EB;
   --lvl-hard: #E8590C;
@@ -64,6 +65,7 @@
   --p4: #7E3AF2;
   --error: #C8102E;
   --success: #1A7F37;
+  --lvl-snack: #121212;
   --lvl-easy: #121212;
   --lvl-medium: #121212;
   --lvl-hard: #121212;
@@ -97,6 +99,7 @@
     --p4: #C49BFF;
     --error: #FF6B6B;
     --success: #4ADE80;
+    --lvl-snack: #F472B6;
     --lvl-easy: #4ADE80;
     --lvl-medium: #7FB0FF;
     --lvl-hard: #FF9A62;
@@ -129,6 +132,7 @@
     --p4: #B794F6;
     --error: #FF6B6B;
     --success: #4ADE80;
+    --lvl-snack: #F2F2F2;
     --lvl-easy: #F2F2F2;
     --lvl-medium: #F2F2F2;
     --lvl-hard: #F2F2F2;
@@ -162,6 +166,7 @@
   --p4: #C49BFF;
   --error: #FF6B6B;
   --success: #4ADE80;
+  --lvl-snack: #F472B6;
   --lvl-easy: #4ADE80;
   --lvl-medium: #7FB0FF;
   --lvl-hard: #FF9A62;
@@ -194,6 +199,7 @@
   --p4: #B794F6;
   --error: #FF6B6B;
   --success: #4ADE80;
+  --lvl-snack: #F2F2F2;
   --lvl-easy: #F2F2F2;
   --lvl-medium: #F2F2F2;
   --lvl-hard: #F2F2F2;

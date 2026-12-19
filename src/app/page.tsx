@@ -11,8 +11,9 @@ import { signInWithGoogle } from "@/lib/auth";
 import { useSession } from "@/lib/session";
 import { supabaseConfigured } from "@/lib/supabase/client";
 import { IncomingRequests } from "@/components/Requests";
+import { LEVELS } from "@/game/levels";
 
-const LEVEL: Record<Difficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
+const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 const SAMPLE = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
 
 function Home() {
@@ -21,6 +22,7 @@ function Home() {
   const { ready, user, profile } = useSession();
   const [resume, setResume] = useState<SoloSave | null>(null);
   const [level, setLevel] = useState<Difficulty>("easy");
+  const [replace, setReplace] = useState(false);
 
   useEffect(() => {
     const s = loadSolo();
@@ -29,7 +31,12 @@ function Home() {
     if (last && DIFFICULTIES.includes(last)) setLevel(last);
   }, []);
 
-  const pick = (d: Difficulty) => { setLevel(d); localStorage.setItem("nines-level", d); };
+  const pick = (d: Difficulty) => { setLevel(d); setReplace(false); localStorage.setItem("nines-level", d); };
+  const start = () => {
+    // Starting a new puzzle replaces the unfinished one, so ask once first.
+    if (resume && !replace) { setReplace(true); return; }
+    router.push(`/play?d=${level}&new=1`);
+  };
 
   if (!ready) return <main className="page" />;
 
@@ -49,6 +56,7 @@ function Home() {
             <GoogleMark /> Continue with Google
           </button>
           <Link className="btn btn-text btn-block" href={`/play?d=easy${resume ? "&resume=1" : ""}`}>Play a puzzle first</Link>
+          <Link className="btn btn-text btn-block" href="/rules">How to play</Link>
         </div>
       </main>
     );
@@ -73,12 +81,14 @@ function Home() {
       <section className="card" style={{ borderTop: `4px solid var(--lvl-${level})` }}>
         <h2>Play solo</h2>
         <p className="overline">Difficulty</p>
-        <div className="seg" role="group" aria-label="Difficulty">
+        <div className="seg seg-wrap" role="group" aria-label="Difficulty">
           {DIFFICULTIES.map((d) => (
             <button key={d} aria-pressed={level === d} onClick={() => pick(d)} style={{ ["--seg-on" as string]: `var(--lvl-${d})` }}>{LEVEL[d]}</button>
           ))}
         </div>
-        <button className="btn btn-primary btn-block" onClick={() => router.push(`/play?d=${level}&new=1`)}>Play solo</button>
+        <p className="muted" style={{ fontSize: 14 }} aria-live="polite"><strong style={{ color: "var(--ink)" }}>{LEVELS[level].plain}.</strong> {LEVELS[level].blurb}</p>
+        {replace && resume && <p role="alert" style={{ fontSize: 14 }}>This replaces your unfinished {LEVEL[resume.difficulty]} game.</p>}
+        <button className="btn btn-primary btn-block" onClick={start}>{replace ? "Start new puzzle anyway" : "Play solo"}</button>
       </section>
       <section className="card" style={{ borderTop: "4px solid var(--p2)" }}>
         <h2>Play with a friend</h2>
@@ -91,6 +101,7 @@ function Home() {
           <p className="muted" style={{ fontSize: 14 }}>Multiplayer needs Supabase. See the README to connect it.</p>
         )}
       </section>
+      <p style={{ textAlign: "center" }}><Link className="btn btn-text" href="/rules">How to play and the rules</Link></p>
     </main>
   );
 }

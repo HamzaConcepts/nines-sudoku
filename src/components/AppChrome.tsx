@@ -7,12 +7,14 @@ import { useSettings } from "@/game/settings";
 import { badgeColour, OnlineStatus, Profile, Toast, useSession } from "@/lib/session";
 import { supabaseBrowser, supabaseConfigured } from "@/lib/supabase/client";
 import { syncSoloResults } from "@/lib/sync";
+import { refreshPush } from "@/lib/push";
 import { sfx } from "@/game/sound";
 import s from "./Chrome.module.css";
 import { BellIcon, SettingsIcon } from "./Icons";
+import { LEVELS } from "@/game/levels";
 
 const MODE = { versus: "Versus", coop: "Co-op" } as Record<string, string>;
-const LEVEL = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" } as Record<string, string>;
+const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -59,7 +61,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         profile = data as Profile | null;
       }
       useSession.getState().set({ ready: true, user, profile });
-      if (profile) void syncSoloResults();
+      if (profile) { void syncSoloResults(); void refreshPush(); }
     };
     void load();
     const { data: sub } = sb.auth.onAuthStateChange((event) => {

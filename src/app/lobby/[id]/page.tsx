@@ -7,6 +7,7 @@ import { SignInGate } from "@/components/SignInGate";
 import { errorText } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { LEVELS } from "@/game/levels";
 
 interface Lobby {
   id: string; mode: string; difficulty: string; mistake_limit: number; time_limit_min: number | null;
@@ -15,7 +16,7 @@ interface Lobby {
   match_invitees: { user_id: string; response: string; profiles: { username: string; badge_colour: number } }[];
 }
 const MODE: Record<string, string> = { versus: "Versus", coop: "Co-op" };
-const LEVEL: Record<string, string> = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
+const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 const RESPONSE: Record<string, string> = { waiting: "Waiting", joined: "Joined", declined: "Declined" };
 
 function LobbyView() {
@@ -38,6 +39,19 @@ function LobbyView() {
   useEffect(() => { void load(); }, [load, bump]);
   // Fallback poll in case a realtime message is missed.
   useEffect(() => { const t = setInterval(() => { setNow(Date.now()); }, 1000); const p = setInterval(load, 5000); return () => { clearInterval(t); clearInterval(p); }; }, [load]);
+  // While the host is here, keep the request alive; leaving the lobby cancels it.
+  const hosting = Boolean(lobby && lobby !== "gone" && lobby.status === "open" && lobby.from_id === profile?.id);
+  useEffect(() => {
+    if (!hosting) return;
+    void sb.rpc("lobby_heartbeat", { request_id: id });
+    const t = setInterval(() => void sb.rpc("lobby_heartbeat", { request_id: id }), 10000);
+    return () => {
+      clearInterval(t);
+      // Unmounting while still open means the host went elsewhere in the app.
+      // (A closed tab is caught by the server after 45 seconds.)
+      void sb.rpc("cancel_match_request", { request_id: id });
+    };
+  }, [hosting, id, sb]);
   useEffect(() => { if (lobby && lobby !== "gone" && lobby.status === "started" && lobby.match_id) router.replace(`/match/${lobby.match_id}`); }, [lobby, router]);
 
   if (lobby === null) return <main className="page" />;
@@ -85,6 +99,7 @@ function LobbyView() {
       {err && <p className="error-text" role="alert">{err}</p>}
       {open && mine && (
         <div className="stack">
+          <p className="muted" style={{ fontSize: 14 }}>Stay on this page. Leaving it cancels the request.</p>
           {lobby.mode === "coop" && lobby.match_invitees.length > 1 && lobby.match_invitees.some((i) => i.response === "joined") && (
             <button className="btn btn-primary btn-block" onClick={() => act("start_now", { request_id: lobby.id })}>Start with who joined</button>
           )}

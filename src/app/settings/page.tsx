@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSettings } from "@/game/settings";
+import { disablePush, enablePush, pushSubscription, pushSupported } from "@/lib/push";
+import { useSession } from "@/lib/session";
 
 function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -16,7 +18,23 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint?: string
 export default function SettingsPage() {
   const st = useSettings();
   const [perm, setPerm] = useState<string>("default");
-  useEffect(() => { if ("Notification" in window) setPerm(Notification.permission); }, []);
+  const [pushOn, setPushOn] = useState<boolean | null>(null);
+  const [pushErr, setPushErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { profile } = useSession();
+  useEffect(() => {
+    if ("Notification" in window) setPerm(Notification.permission);
+    if (pushSupported()) void pushSubscription().then((s) => setPushOn(Boolean(s)));
+  }, []);
+  const togglePush = async (on: boolean) => {
+    setBusy(true); setPushErr("");
+    try {
+      if (on) { const ok = await enablePush(); setPushOn(ok); if (!ok) setPushErr("Notifications are blocked. Allow them for this site in your browser settings."); }
+      else { await disablePush(); setPushOn(false); }
+    } catch (e) { setPushErr((e as Error).message); }
+    setBusy(false);
+    if ("Notification" in window) setPerm(Notification.permission);
+  };
   return (
     <main className="page">
       <h1>Settings</h1>
@@ -36,6 +54,8 @@ export default function SettingsPage() {
         <Toggle label="Show clock" value={st.showClock} onChange={(v) => st.set({ showClock: v })} />
         <Toggle label="Larger digits" value={st.largeDigits} onChange={(v) => st.set({ largeDigits: v })} />
         <Toggle label="Sounds" hint="Short dings for moves, mistakes, finished rows, reactions and requests" value={st.sound} onChange={(v) => st.set({ sound: v })} />
+        <Toggle label="Vibration" hint="A short buzz on a mistake, on phones that support it" value={st.haptics} onChange={(v) => st.set({ haptics: v })} />
+        <Toggle label="Keep screen on during a game" value={st.keepAwake} onChange={(v) => st.set({ keepAwake: v })} />
       </ul>
       <section className="stack">
         <p className="overline">Colours</p>
@@ -54,9 +74,16 @@ export default function SettingsPage() {
       </section>
       <section className="stack">
         <p className="overline">Notifications</p>
-        {perm === "granted" ? <p className="muted">On. You'll get a notification for match requests while the app is in the background.</p>
-          : perm === "denied" ? <p className="muted">Blocked in your browser settings.</p>
-          : <button className="btn" onClick={async () => setPerm(await Notification.requestPermission())}>Turn on notifications</button>}
+        {!profile ? <p className="muted">Sign in to get friend and match requests as notifications.</p>
+          : !pushSupported() ? <p className="muted">This browser can't receive notifications while Nines is closed. On iPhone, add Nines to your Home Screen first (Share, then Add to Home Screen), and open it from there.</p>
+          : perm === "denied" ? <p className="muted">Blocked in your browser settings. Allow notifications for this site, then come back.</p>
+          : (
+            <ul className="list">
+              <Toggle label="Requests when Nines is closed" hint="Friend requests and match invites, on this device. While Nines is open you get a toast and a ding instead."
+                value={Boolean(pushOn)} onChange={(v) => { if (!busy) void togglePush(v); }} />
+            </ul>
+          )}
+        {pushErr && <p className="error-text" role="alert">{pushErr}</p>}
       </section>
     </main>
   );

@@ -1,7 +1,9 @@
 /** Core Sudoku model. A grid is 81 numbers, row-major, 0 = empty. */
 export type Grid = number[];
-export type Difficulty = "easy" | "medium" | "hard" | "expert";
-export const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard", "expert"];
+export type Difficulty = "snack" | "easy" | "medium" | "hard" | "expert";
+export const DIFFICULTIES: Difficulty[] = ["snack", "easy", "medium", "hard", "expert"];
+/** Blank cells in a "snack" puzzle: a near-complete grid for a quick, gentle game. */
+export const SNACK_BLANKS = 18;
 
 export const rowOf = (c: number) => Math.floor(c / 9);
 export const colOf = (c: number) => c % 9;

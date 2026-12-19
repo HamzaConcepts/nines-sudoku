@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bit, conflicts, countSolutions, findHint, generate, generateFor, grade, GradeState, isComplete,
-  mulberry32, nextStep, parseGrid, solve, transformPuzzle, hasUniqueSolution, DIFFICULTIES,
+  mulberry32, nextStep, parseGrid, solve, transformPuzzle, hasUniqueSolution, DIFFICULTIES, SNACK_BLANKS,
 } from "@/engine";
 
 const EASY = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
@@ -51,7 +51,9 @@ describe("generator", () => {
       const p = generateFor(d, rng, 2000)!;
       expect(p).not.toBeNull();
       expect(hasUniqueSolution(parseGrid(p.givens))).toBe(true);
-      expect(grade(parseGrid(p.givens)).difficulty).toBe(d);
+      // Snack puzzles are graded easy (singles only); what makes them snacks is the 18 blanks.
+      expect(grade(parseGrid(p.givens)).difficulty).toBe(d === "snack" ? "easy" : d);
+      if (d === "snack") expect([...p.givens].filter((c) => c === "0").length).toBe(SNACK_BLANKS);
       expect(solve(parseGrid(p.givens))!.join("")).toBe(p.solution);
     }
   });

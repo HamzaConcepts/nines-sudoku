@@ -8,10 +8,11 @@ import { DIFFICULTIES } from "@/engine";
 import { signOut } from "@/lib/auth";
 import { useSession } from "@/lib/session";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { LEVELS } from "@/game/levels";
 
 interface Solo { games: number; wins: number; best_ms: number | null; avg_ms: number | null; streak: number }
 interface H2H { opponent_id: string; username: string; badge_colour: number; games: number; wins: number; losses: number; draws: number }
-const LEVEL: Record<string, string> = { easy: "Easy", medium: "Medium", hard: "Hard", expert: "Expert" };
+const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
 function Profile() {
   const { profile, set } = useSession();

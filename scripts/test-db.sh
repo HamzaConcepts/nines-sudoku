@@ -12,7 +12,8 @@ PSQL=("$BIN/psql" -h "$DIR" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=
 "${PSQL[@]}" -f supabase/tests/local_stubs.sql
 for f in supabase/migrations/*.sql; do
   case "$f" in *scheduled_jobs*) continue ;; esac
-  "${PSQL[@]}" -f "$f"
+  # pg_net is stubbed in local_stubs.sql.
+  grep -v "create extension if not exists pg_net" "$f" | "${PSQL[@]}"
 done
 "${PSQL[@]}" -o /dev/null -f supabase/tests/referee_test.sql
 echo "database tests passed"
