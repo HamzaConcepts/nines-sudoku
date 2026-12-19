@@ -55,6 +55,7 @@ export default function MatchGame() {
   const [reactions, setReactions] = useState<Record<string, { emoji: string; at: number }>>({});
   const [flash, setFlash] = useState<Record<string, number>>({});
   const lastReact = useRef(0);
+  const lastCursor = useRef(0);
   const prevMistakes = useRef<Record<string, number>>({});
   const prevStatus = useRef<string>("");
 
@@ -62,6 +63,7 @@ export default function MatchGame() {
   const queue = useRef<{ cell: number; digit: number }[]>([]);
   const sending = useRef(false);
   const channel = useRef<RealtimeChannel | null>(null);
+  const chatRef = useRef<RealtimeChannel | null>(null);
   const startsAtLocal = useRef(0);
 
   const colourOf = useCallback((owner: string | null) => {
@@ -158,6 +160,7 @@ export default function MatchGame() {
   useEffect(() => {
     if (!me) return;
     let ch: RealtimeChannel | null = null;
+    let chat: RealtimeChannel | null = null;
     let cancelled = false;
     let wasDown = false;
     (async () => {
@@ -182,17 +185,21 @@ export default function MatchGame() {
         const p = payload as { user_id: string; correct_cells: number; mistakes: number };
         setSt((x) => x && ({ ...x, players: x.players.map((pl) => (pl.user_id === p.user_id ? { ...pl, ...p } : pl)) }));
       });
-      ch.on("broadcast", { event: "react" }, ({ payload }) => {
+      // Players talk to each other on a separate topic; only the server sends on match:<id>.
+      chat = sb.channel(`match:${id}:chat`, { config: { private: true, broadcast: { self: false } } });
+      chat.on("broadcast", { event: "react" }, ({ payload }) => {
         const p = payload as { user_id: string; emoji: string };
         if (!REACTIONS.some((r) => r.emoji === p.emoji)) return;
         sfx.reaction();
         setReactions((r) => ({ ...r, [p.user_id]: { emoji: p.emoji, at: Date.now() } }));
       });
-      ch.on("broadcast", { event: "cursor" }, ({ payload }) => {
+      chat.on("broadcast", { event: "cursor" }, ({ payload }) => {
         const p = payload as { user_id: string; cell: number };
-        setCursors((c) => ({ ...c, [p.user_id]: p.cell }));
+        if (typeof p.cell === "number" && p.cell >= 0 && p.cell < 81) setCursors((c) => ({ ...c, [p.user_id]: p.cell }));
       });
-      for (const ev of ["paused", "resumed", "player_left", "match_ended", "match_started"]) {
+      chat.subscribe();
+      chatRef.current = chat;
+      for (const ev of ["paused", "resumed", "player_left", "player_back", "match_ended", "match_started"]) {
         ch.on("broadcast", { event: ev }, () => void load());
       }
       ch.subscribe((status) => {
@@ -208,15 +215,22 @@ export default function MatchGame() {
       channel.current = ch;
     })();
     const offline = () => setConnected(false);
-    const online = () => { setConnected(true); void load(); };
+    const online = () => { setConnected(true); void sb.rpc("heartbeat", { match_id: id }).then(() => load()); };
+    // Coming back to the tab (or unlocking the phone): say we're here and catch up at once,
+    // instead of waiting for a slowed-down timer.
+    const visible = () => { if (!document.hidden) online(); };
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
+    document.addEventListener("visibilitychange", visible);
     return () => {
       cancelled = true;
       channel.current = null;
+      chatRef.current = null;
       window.removeEventListener("offline", offline);
       window.removeEventListener("online", online);
+      document.removeEventListener("visibilitychange", visible);
       if (ch) void sb.removeChannel(ch);
+      if (chat) void sb.removeChannel(chat);
     };
   }, [id, me, sb, load]);
 
@@ -236,7 +250,7 @@ export default function MatchGame() {
   const finished = match?.status === "finished";
   const paused = Boolean(match?.paused_at);
   const meP = st?.players.find((p) => p.user_id === me);
-  const iAmDone = Boolean(meP?.outcome);
+  const iAmDone = Boolean(meP?.outcome && meP.outcome !== "dropped");
   const canPlay = Boolean(match && !finished && !paused && countdown <= 0 && !iAmDone) || finishAnyway;
   const elapsed = clockBase.running ? clockBase.ms + (now - clockBase.at) : clockBase.ms;
   const solution = useMemo(() => (st?.solution ? [...st.solution].map(Number) : null), [st?.solution]);
@@ -259,9 +273,9 @@ export default function MatchGame() {
   }, [now, reactions]);
 
   const react = (emoji: string) => {
-    if (Date.now() - lastReact.current < 1500 || !channel.current) return;
+    if (Date.now() - lastReact.current < 1500 || !chatRef.current) return;
     lastReact.current = Date.now();
-    void channel.current.send({ type: "broadcast", event: "react", payload: { user_id: me, emoji } });
+    void chatRef.current.send({ type: "broadcast", event: "react", payload: { user_id: me, emoji } });
     setReactions((r) => ({ ...r, [me]: { emoji, at: Date.now() } }));
     sfx.reaction();
   };
@@ -276,7 +290,25 @@ export default function MatchGame() {
         const mySeq = seq.current + 1;
         const { data, error } = await sb.rpc("submit_move", { match_id: id, seq: mySeq, cell: mv.cell, digit: mv.digit });
         if (error) {
-          if (error.message === "seq_out_of_order") { await load(); continue; }
+          if (error.message === "seq_out_of_order") {
+            // The server already has a newer move from us (e.g. an answer lost on a bad network).
+            // Take its count, and drop the move if it already landed.
+            const { data: d } = await sb.rpc("match_state", { match_id: id });
+            const state = d as MatchState | null;
+            const mine = state?.players.find((p) => p.user_id === me);
+            if (!state || !mine) { await new Promise((r) => setTimeout(r, 1500)); continue; }
+            const landed = state.moves.some((x) => x.user_id === me && x.seq > seq.current && x.cell === mv.cell && x.digit === mv.digit);
+            seq.current = mine.last_seq;
+            if (landed) { queue.current.shift(); await load(); }
+            continue;
+          }
+          if (error.message === "player_done") {
+            // Dropped from a co-op game while away: a heartbeat lets us back in.
+            await sb.rpc("heartbeat", { match_id: id });
+            const { data: d } = await sb.rpc("match_state", { match_id: id });
+            const back = (d as MatchState | null)?.players.find((p) => p.user_id === me && !p.outcome);
+            if (back) continue;
+          }
           if (/fetch|network|Failed/i.test(error.message)) { setConnected(false); await new Promise((r) => setTimeout(r, 1500)); continue; }
           queue.current.shift();
           setBoard((b) => b && M.setCheck(b, mv.cell, "none"));
@@ -346,7 +378,11 @@ export default function MatchGame() {
 
   const select = useCallback((c: number) => {
     setBoard((b) => (b ? { ...b, selected: c } : b));
-    if (st?.match.mode === "coop" && channel.current) void channel.current.send({ type: "broadcast", event: "cursor", payload: { user_id: me, cell: c } });
+    // Cursors are throttled so a held arrow key can't flood the channel.
+    if (st?.match.mode === "coop" && chatRef.current && Date.now() - lastCursor.current > 80) {
+      lastCursor.current = Date.now();
+      void chatRef.current.send({ type: "broadcast", event: "cursor", payload: { user_id: me, cell: c } });
+    }
   }, [st?.match.mode, me]);
 
   const erase = () => { if (board && canPlay) { const n = M.erase(board, true); if (n && board.check[board.selected!] !== "pending") setBoard(n); } };

@@ -34,7 +34,11 @@ export const useSession = create<SessionState>()((set) => ({
   version: 0,
   lobbyVersion: {},
   set: (p) => set(p),
-  toast: (t) => set((s) => ({ toasts: [...s.toasts.filter((x) => x.id !== t.id), t].slice(-3) })),
+  toast: (t) => {
+    set((s) => ({ toasts: [...s.toasts.filter((x) => x.id !== t.id), t].slice(-3) }));
+    // Match invites stay until answered; other notices fade after 8 seconds.
+    if (!t.requestId) setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) })), 8000);
+  },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
   bump: () => set((s) => ({ version: s.version + 1 })),
   bumpLobby: (id) => set((s) => ({ lobbyVersion: { ...s.lobbyVersion, [id]: (s.lobbyVersion[id] ?? 0) + 1 }, version: s.version + 1 })),
