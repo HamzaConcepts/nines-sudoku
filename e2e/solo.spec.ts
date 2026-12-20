@@ -40,7 +40,8 @@ test("a wrong digit is a strike; notes are not", async ({ page }) => {
   await startSnack(page);
   const { solution, givens } = await game(page);
   const c = givens.findIndex((g) => !g);
-  const wrong = solution[c] === 9 ? 1 : solution[c] + 1;
+  // A digit that is still on the pad (some other blank needs it), so its key is enabled.
+  const wrong = solution.find((d: number, i: number) => !givens[i] && i !== c && d !== solution[c])!;
   await page.getByRole("gridcell").nth(c).click();
   await page.getByRole("button", { name: /^Notes/ }).click();
   await page.getByRole("button", { name: new RegExp(`^${wrong}, `) }).click();

@@ -20,6 +20,7 @@ import { signInWithGoogle } from "@/lib/auth";
 import { useSession } from "@/lib/session";
 import { supabaseConfigured } from "@/lib/supabase/client";
 import { LEVELS } from "@/game/levels";
+import { usePanel } from "@/lib/panel";
 
 const LEVEL_NAME: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
@@ -325,7 +326,7 @@ export default function SoloGame() {
           {!done && <button className="btn btn-block" onClick={() => setSheet("restart")}>Restart puzzle</button>}
           {!done && <button className="btn btn-block btn-danger" onClick={() => setSheet("end")}>End game and show solution</button>}
           <button className="btn btn-block" onClick={() => { window.location.href = `/play?d=${save.difficulty}&new=1`; }}>New puzzle</button>
-          <Link className="btn btn-block" href="/rules">How to play</Link>
+          <button className="btn btn-block" onClick={() => { setSheet(null); usePanel.getState().show("rules"); }}>How to play</button>
           <button className="btn btn-block" onClick={() => { setSheet(null); setHelp(true); }}>Keyboard shortcuts</button>
           <button className="btn btn-text btn-block" onClick={() => setSheet(null)}>Close</button>
         </Sheet>

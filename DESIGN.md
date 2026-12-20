@@ -111,3 +111,13 @@ Every new element ships fully designed: its icon (Icons.tsx style), its colours 
 table above, or a new token added here first), every state (idle, available, active,
 spent, disabled), its motion (from the Motion table) and its sound. If it is not in this
 file, add it here in the same pull request.
+
+## Phone layout (no page scrolling)
+
+On phones (under 600 px) Nines behaves like an app, not a web page.
+
+- The header and the bottom tabs stay fixed. Each screen fits between them; the page itself never scrolls.
+- A screen that holds a list (Friends, the friend picker on Invite) gives that one list its own scroll area, `.fit` on the page and `.fit-scroll` on the list.
+- Anything extra goes in a **Panel** (`src/components/Panel.tsx`): it slides in from the right and closes with a swipe right, a tap outside, Esc or the back arrow. Settings, Inbox and How to play are app-wide panels (`usePanel`); screens open their own for secondary content (match options on Invite, head to head on Profile).
+- On wider screens the same content shows inline; use `.phone-only` and `.phone-hide` to switch.
+- Game screens are full height already: board, then the race line, then tools and pad. New in-game info on phones goes in a Panel, never below the pad.

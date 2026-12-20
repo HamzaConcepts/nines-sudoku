@@ -70,7 +70,7 @@ function Friends() {
   const sorted = [...friends].sort((a, b) => Number(Boolean(online[b.id])) - Number(Boolean(online[a.id])) || a.username.localeCompare(b.username));
 
   return (
-    <main className="page">
+    <main className="page fit">
       <h1>Friends</h1>
       <div className="card row" style={{ background: "var(--paper)", flexDirection: "row" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -103,6 +103,8 @@ function Friends() {
         )}
         {msg && <p className="error-text" role="alert">{msg}</p>}
       </form>
+      <div className="fit-grow">
+        <div className="fit-scroll stack" style={{ gap: 24, paddingBottom: 16 }}>
 
       {incoming.length > 0 && (
         <section className="stack">
@@ -168,6 +170,8 @@ function Friends() {
           </ul>
         </section>
       )}
+        </div>
+      </div>
     </main>
   );
 }

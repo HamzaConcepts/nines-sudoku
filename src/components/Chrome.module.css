@@ -11,7 +11,7 @@
 .links a { transition: color var(--t-med); text-decoration: none; font-size: 14px; font-weight: 600; color: var(--ink-muted); padding: var(--s2) 0; border-bottom: 2px solid transparent; }
 .links a[aria-current="page"] { color: var(--brand); border-bottom-color: var(--brand); }
 .icons { margin-left: auto; display: flex; gap: var(--s1); }
-.icon { position: relative; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 50%; transition: background-color var(--t-med), transform var(--t-fast); }
+.icon { position: relative; border: 0; background: transparent; cursor: pointer; padding: 0; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 50%; transition: background-color var(--t-med), transform var(--t-fast); }
 .icon:active { transform: scale(0.92); }
 @media (hover: hover) { .icon:hover { background: var(--surface); } .links a:hover { color: var(--ink); } }
 .dot { position: absolute; top: 8px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--brand); color: var(--brand-ink); font-size: 10px; line-height: 16px; font-weight: 600; text-align: center; }

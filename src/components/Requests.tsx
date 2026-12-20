@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { Badge } from "./Badge";
 import { LEVELS } from "@/game/levels";
 import { modeName } from "@/game/modes";
+import { usePanel } from "@/lib/panel";
 
 export interface IncomingMatch {
   id: string; mode: string; interactive?: boolean; chaos?: boolean; difficulty: string; expires_at: string; status: string; created_at: string;
@@ -53,7 +54,7 @@ export function MatchRequestRow({ r }: { r: IncomingMatch }) {
       <Badge name={r.from.username} colour={r.from.badge_colour} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <strong>{r.from.username}</strong>
-        <p className="muted" style={{ fontSize: 14 }}>
+        <p className="muted req-meta" style={{ fontSize: 14 }}>
           {modeName(r)} · {LEVEL[r.difficulty]}{live ? (r.response === "joined" ? " · You joined" : "") : r.status === "started" ? " · Played" : " · Missed"}
         </p>
         {err && <p className="error-text">{err}</p>}
@@ -70,7 +71,12 @@ export function IncomingRequests() {
   return (
     <section className="stack">
       <p className="overline"><span className="live-dot" style={{ color: "var(--brand)", marginRight: 8 }} aria-hidden />Waiting for you</p>
-      <ul className="list">{list.map((r) => <MatchRequestRow key={r.id} r={r} />)}</ul>
+      <ul className="list requests-list">{list.map((r) => <MatchRequestRow key={r.id} r={r} />)}</ul>
+      {list.length > 1 && (
+        <button type="button" className="btn btn-text phone-only" style={{ alignSelf: "flex-start" }} onClick={() => usePanel.getState().show("inbox")}>
+          {list.length - 1} more in your inbox
+        </button>
+      )}
     </section>
   );
 }
