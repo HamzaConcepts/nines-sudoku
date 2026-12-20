@@ -84,17 +84,17 @@
 .strip { display: flex; flex-direction: column; gap: var(--s2); }
 .player { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s2); align-items: center; font-size: 14px; }
 .bar { grid-column: 1 / -1; height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; }
-/* Interactive: opponents' exact progress is hidden; the track is hatched instead. */
-.barHidden { background: repeating-linear-gradient(-45deg, var(--track) 0 5px, transparent 5px 10px); border: 1px solid var(--track); }
-.playerCompact .barHidden { display: none; }
-.cells { grid-column: 1 / -1; font-size: 12px; margin-top: -4px; }
-/* Four or five racers: one line each (badge, name, bar, strikes). */
-.playerCompact { grid-template-columns: auto auto 1fr auto; gap: 6px; font-size: 13px; }
+.cells { grid-column: 1 / -1; font-size: 12px; margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Three to five racers: one line each (badge, name, bar, cells done, strikes). */
+.playerCompact { grid-template-columns: auto auto 1fr auto auto; gap: 6px; font-size: 13px; }
 .playerCompact > span:nth-child(2) { white-space: nowrap; }
 .playerCompact strong { display: inline-block; max-width: 6em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .playerCompact .bar { grid-column: 3; grid-row: 1; }
-.playerCompact .strikes { grid-column: 4; grid-row: 1; }
-.playerCompact .cells { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.playerCompact .strikes { grid-column: 5; grid-row: 1; }
+.cellsShort { display: none; }
+.playerCompact .cellsShort { display: inline; }
+.playerCompact .cells { grid-column: 4; grid-row: 1; margin-top: 0; font-size: 12px; }
+.playerCompact .cellsOf, .playerCompact .cue { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .barFill { height: 100%; border-radius: 4px; transition: width var(--t-slow) var(--ease-out); }
 
 .banner { background: var(--surface); padding: var(--s2) var(--s3); border-radius: var(--radius); font-size: 14px; text-align: center; }
@@ -159,9 +159,6 @@
 }
 @keyframes pop { 0% { transform: scale(0.3); opacity: 0; } 10% { transform: scale(1.25); opacity: 1; } 20% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
 
-/* Interactive versus: an opponent's latest cue, in place of their progress bar. */
-.cue { grid-column: 1 / -1; font-size: 12px; margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.playerCompact .cue { grid-column: 3; grid-row: 1; margin-top: 0; }
 .flame { margin-left: 4px; }
 .stretch {
   margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;

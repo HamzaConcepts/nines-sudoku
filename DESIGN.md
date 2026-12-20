@@ -86,8 +86,9 @@ animate it beyond the welcome pop.
 - **Chip** `.chip`: status words. `.chip-online` green is for presence only.
 - **Badge** `Badge`: a player's initial on their badge colour, letters in `--badge-ink`.
 - **Toast**: ink background, below the header, one action at most plus a close.
-- **Player strip**: one row per player. 1-3 players: name row + bar. 4-5 players, or 3+ on a
-  phone with Interactive or Chaos: compact single-line rows. Chaos: the rival rail replaces it
+- **Player strip**: one row per player, always with a bar and cells done for everyone
+  (Interactive too; its cue follows the count). 2 players: name row, bar, "N of M cells".
+  3-5 players: compact single-line rows with "N/M". Chaos: the rival rail replaces it
   (see Chaos).
 - **Icons**: 24 px, 1.5 px stroke, round caps (`src/components/Icons.tsx`). Draw a new icon in
   the same style; never use emoji as an icon (emoji are fine as reactions, which are messages).

@@ -636,13 +636,13 @@ export default function MatchGame() {
               <>
                 {[...(meP ? [meP] : []), ...others].map((p) => {
                   const them = p.user_id !== me;
-                  // Interactive: opponents' exact progress stays hidden.
-                  const hide = live && them;
+                  // Interactive: opponents' bars stay, with their latest cue beside the count.
+                  const cue = live && them;
                   return (
                   <PlayerBar key={p.user_id} name={p.user_id === me ? "You" : p.username} badge={p.username} colour={p.badge_colour} fill={seatColour(p.user_id)}
                     value={p.correct_cells}
                     total={match.empty_cells} mistakes={p.mistakes} limit={match.mistake_limit} compact={st.players.length >= 3}
-                    hidden={hide} cue={hide ? cueText(p) : undefined}
+                    cue={cue ? cueText(p) : undefined}
                     flame={live && !p.outcome && them && (p.streak ?? 0) >= FLAME_AT && recent(cues[p.user_id]?.streakAt, STREAK_MS)}
                     stretch={live && !p.outcome && match.empty_cells - p.correct_cells < STRETCH}
                     status={!finished && p.outcome === "left" ? "left" : !finished && p.outcome === "lost" ? "out" : undefined}
@@ -722,8 +722,8 @@ const REACTIONS = [
 function PlayerBar(p: {
   name: string; badge: string; colour: number; fill: string; value: number; total: number; mistakes: number; limit: number;
   status?: "left" | "out"; compact?: boolean; flash?: boolean; reaction?: string;
-  /** Interactive: hide the exact progress and show the latest cue instead. */
-  hidden?: boolean; cue?: string; flame?: boolean; stretch?: boolean;
+  /** Interactive: the latest cue, shown after the cell count. */
+  cue?: string; flame?: boolean; stretch?: boolean;
 }) {
   return (
     <div className={`${s.player} ${p.compact ? s.playerCompact : ""}`} style={{ position: "relative", opacity: p.status ? 0.55 : 1 }}>
@@ -739,17 +739,11 @@ function PlayerBar(p: {
           <span key={i} className={`${s.strike} ${i < p.mistakes ? s.strikeOn : ""}`} aria-hidden>✕</span>
         ))}
       </span>
-      {p.hidden ? (
-        <>
-          <div className={`${s.bar} ${s.barHidden}`} aria-hidden />
-          <span className={`muted ${s.cue}`}>{p.cue}</span>
-        </>
-      ) : (
-        <>
-          <div className={s.bar} aria-hidden><div className={s.barFill} style={{ width: `${(100 * p.value) / Math.max(1, p.total)}%`, background: p.fill }} /></div>
-          <span className={`tabular muted ${s.cells}`}>{p.value} of {p.total} cells</span>
-        </>
-      )}
+      <div className={s.bar} aria-hidden><div className={s.barFill} style={{ width: `${(100 * p.value) / Math.max(1, p.total)}%`, background: p.fill }} /></div>
+      <span className={`muted ${s.cells}`}>
+        <span className="tabular">{p.value}<span className={s.cellsShort} aria-hidden>/{p.total}</span><span className={s.cellsOf}> of {p.total} cells</span></span>
+        {p.cue && <span className={s.cue}> · {p.cue}</span>}
+      </span>
     </div>
   );
 }
