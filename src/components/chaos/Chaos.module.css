@@ -151,6 +151,8 @@
 .crack { fill: none; stroke: var(--chaos-ice-crack); stroke-width: 1.2; }
 .frostLabel { position: relative; font-weight: 600; font-size: 14px; color: var(--ink); }
 .shards { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+/* Swallows taps for a moment after the ice shatters, so a fast last chip can't press a key. */
+.guard { pointer-events: auto; touch-action: none; }
 .shard { position: absolute; width: 18px; height: 16px; background: var(--chaos-ice); box-shadow: inset 0 0 0 1px var(--chaos-ice-line); clip-path: polygon(20% 0, 100% 30%, 70% 100%, 0 70%); animation: fall 700ms cubic-bezier(.4, 0, 1, 1) forwards; }
 @keyframes fall { to { transform: translate(var(--dx), 90px) rotate(var(--rot)); opacity: 0; } }
 
