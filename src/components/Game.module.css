@@ -57,6 +57,14 @@
 .strip { display: flex; flex-direction: column; gap: var(--s2); }
 .player { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s2); align-items: center; font-size: 14px; }
 .bar { grid-column: 1 / -1; height: 8px; background: var(--peer); border-radius: 3px; overflow: hidden; }
+.cells { grid-column: 1 / -1; font-size: 12px; margin-top: -4px; }
+/* Four or five racers: one line each (badge, name, bar, strikes). */
+.playerCompact { grid-template-columns: auto auto 1fr auto; gap: 6px; font-size: 13px; }
+.playerCompact > span:nth-child(2) { white-space: nowrap; }
+.playerCompact strong { display: inline-block; max-width: 6em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.playerCompact .bar { grid-column: 3; grid-row: 1; }
+.playerCompact .strikes { grid-column: 4; grid-row: 1; }
+.playerCompact .cells { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .barFill { height: 100%; transition: width 200ms ease-out; }
 
 .banner { background: var(--surface); padding: var(--s2) var(--s3); border-radius: var(--radius); font-size: 14px; text-align: center; }

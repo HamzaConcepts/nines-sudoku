@@ -44,7 +44,7 @@ select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select public.send_friend_request('hamza_k');
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 do $$ begin assert (select count(*) from public.my_friends()) = 2, 'two friends'; end $$;
-select pg_temp.expect_error($$select public.create_match_request(array['33333333-3333-3333-3333-333333333333','22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'easy', 3)$$, 'versus_needs_one_friend');
+select pg_temp.expect_error($$select public.create_match_request(array[]::uuid[], 'versus', 'easy', 3)$$, 'needs_1_to_4_friends');
 
 -- Versus match
 select public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'easy', 3);
@@ -291,4 +291,125 @@ do $$ declare c net.calls := (select c from net.calls c order by id desc limit 1
   assert c.body->>'body' like '% wants to play Versus, Galaxy Brain.', c.body->>'body';
   assert c.headers->>'x-push-secret' = (select value from private.app_config where key = 'push_secret');
   assert (select count(*) from net.calls) = 1, 'only subscribed players get pushes';
+end $$;
+
+-- Five players: four friends invited, one says no, the other three race the host.
+reset role;
+update public.matches set status = 'finished' where status = 'playing';
+insert into auth.users (id) values
+  ('44444444-4444-4444-4444-444444444444'), ('55555555-5555-5555-5555-555555555555'), ('66666666-6666-6666-6666-666666666666');
+select pg_temp.as_user('44444444-4444-4444-4444-444444444444');
+select public.claim_username('lina', 4);
+select public.send_friend_request('hamza_k');
+select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
+select public.claim_username('yusuf', 5);
+select public.send_friend_request('hamza_k');
+select pg_temp.as_user('66666666-6666-6666-6666-666666666666');
+select public.claim_username('zara', 6);
+select public.send_friend_request('hamza_k');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select public.send_friend_request('lina');
+select public.send_friend_request('yusuf');
+select public.send_friend_request('zara');
+select pg_temp.expect_error($q$select public.create_match_request(array['22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333','44444444-4444-4444-4444-444444444444','55555555-5555-5555-5555-555555555555','66666666-6666-6666-6666-666666666666']::uuid[], 'coop', 'easy', 3)$q$, 'needs_1_to_4_friends');
+insert into t_ids select 'f', public.create_match_request(array['22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333','44444444-4444-4444-4444-444444444444','55555555-5555-5555-5555-555555555555']::uuid[], 'versus', 'easy', 3);
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.respond_match_request((select v from t_ids where k = 'f'), false);
+reset role;
+do $$ begin assert (select status from public.match_requests where id = (select v from t_ids where k = 'f')) = 'open', 'one no does not close a versus request'; end $$;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.respond_match_request((select v from t_ids where k = 'f'), true);
+select pg_temp.as_user('44444444-4444-4444-4444-444444444444');
+select public.respond_match_request((select v from t_ids where k = 'f'), true);
+select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
+insert into t_ids select 'g', public.respond_match_request((select v from t_ids where k = 'f'), true);
+reset role;
+update public.matches set starts_at = now() - interval '1 minute' where id = (select v from t_ids where k = 'g');
+drop table t_sol; create temp table t_sol as select match_id, solution from private.match_solutions;
+grant select on t_sol to authenticated;
+do $$ declare mid uuid := (select v from t_ids where k = 'g'); begin
+  assert (select count(*) from public.match_players where match_id = mid) = 4, 'host and three friends';
+  assert (select array_agg(colour order by colour) from public.match_players where match_id = mid) = array[1, 2, 3, 4];
+end $$;
+
+-- omar runs out of strikes: he is out, the match goes on.
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+do $$
+declare mid uuid := (select v from t_ids where k = 'g'); g text; s text; c int; n int := 0;
+begin
+  select givens into g from public.matches where id = mid;
+  select solution into s from t_sol where match_id = mid;
+  for c in 0..80 loop
+    if substr(g, c + 1, 1) = '0' and n < 3 then
+      n := n + 1;
+      perform public.submit_move(mid, n, c, (substr(s, c + 1, 1)::int % 9) + 1);
+    end if;
+  end loop;
+  assert (select outcome from public.match_players where match_id = mid and user_id = auth.uid()) = 'lost', 'omar is out';
+  assert (select status from public.matches where id = mid) = 'playing', 'the others play on';
+  assert (select count(*) from public.match_moves where match_id = mid and user_id <> auth.uid()) = 0, 'still no peeking';
+  -- Leaving after going out changes nothing.
+  perform public.forfeit_match(mid);
+  assert (select outcome from public.match_players where match_id = mid and user_id = auth.uid()) = 'lost';
+end $$;
+-- lina resigns: two still in.
+select pg_temp.as_user('44444444-4444-4444-4444-444444444444');
+select public.resign_match((select v from t_ids where k = 'g'));
+reset role;
+do $$ begin assert (select status from public.matches where id = (select v from t_ids where k = 'g')) = 'playing', 'two still in'; end $$;
+-- yusuf goes quiet and is swept: hamza is the last one in and wins.
+update public.match_players set last_seen = now() - interval '2 minutes'
+  where match_id = (select v from t_ids where k = 'g') and user_id = '55555555-5555-5555-5555-555555555555';
+select private.sweep_matches();
+do $$ declare m public.matches := (select m from public.matches m where id = (select v from t_ids where k = 'g')); begin
+  assert m.status = 'finished' and m.result = 'win', m.result;
+  assert m.winner_id = '11111111-1111-1111-1111-111111111111', 'last one in wins';
+  assert (select array_agg(outcome order by colour) from public.match_players where match_id = m.id) = array['won', 'lost', 'lost', 'left'];
+end $$;
+-- Not a duel: head to head ignores it.
+select pg_temp.as_user('44444444-4444-4444-4444-444444444444');
+do $$ begin assert jsonb_array_length(public.player_stats()->'head_to_head') = 0, 'no head to head from a race'; end $$;
+
+-- Five-player race decided by the first full board, and a five-player co-op.
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+insert into t_ids select 'k', public.create_match_request(array['22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333','44444444-4444-4444-4444-444444444444','66666666-6666-6666-6666-666666666666']::uuid[], 'versus', 'snack', 1);
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.respond_match_request((select v from t_ids where k = 'k'), true);
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+insert into t_ids select 'l', public.start_now((select v from t_ids where k = 'k'));
+reset role;
+update public.matches set starts_at = now() - interval '1 minute' where id = (select v from t_ids where k = 'l');
+drop table t_sol; create temp table t_sol as select match_id, solution from private.match_solutions;
+grant select on t_sol to authenticated;
+do $$ begin assert (select count(*) from public.match_players where match_id = (select v from t_ids where k = 'l')) = 2, 'host started early'; end $$;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+do $$
+declare mid uuid := (select v from t_ids where k = 'l'); g text; s text; c int; seq int := 0;
+begin
+  select givens into g from public.matches where id = mid;
+  select solution into s from t_sol where match_id = mid;
+  for c in 0..80 loop
+    if substr(g, c + 1, 1) = '0' then
+      seq := seq + 1;
+      reset role; update public.match_moves set created_at = now() - interval '2 seconds';
+      perform pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+      perform public.submit_move(mid, seq, c, substr(s, c + 1, 1)::int);
+    end if;
+  end loop;
+  assert (select winner_id from public.matches where id = mid) = auth.uid(), 'first full board wins';
+end $$;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+insert into t_ids select 'q', public.create_match_request(array['22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333','44444444-4444-4444-4444-444444444444','66666666-6666-6666-6666-666666666666']::uuid[], 'coop', 'easy', 5);
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.respond_match_request((select v from t_ids where k = 'q'), true);
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.respond_match_request((select v from t_ids where k = 'q'), true);
+select pg_temp.as_user('44444444-4444-4444-4444-444444444444');
+select public.respond_match_request((select v from t_ids where k = 'q'), true);
+select pg_temp.as_user('66666666-6666-6666-6666-666666666666');
+insert into t_ids select 'w', public.respond_match_request((select v from t_ids where k = 'q'), true);
+reset role;
+do $$ begin
+  assert (select count(*) from public.match_players where match_id = (select v from t_ids where k = 'w')) = 5, 'five on one board';
+  assert (select mode from public.matches where id = (select v from t_ids where k = 'w')) = 'coop';
 end $$;
