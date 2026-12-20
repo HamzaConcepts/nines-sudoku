@@ -20,6 +20,7 @@ import { signInWithGoogle } from "@/lib/auth";
 import { useSession } from "@/lib/session";
 import { supabaseConfigured } from "@/lib/supabase/client";
 import { LEVELS } from "@/game/levels";
+import { usePanel } from "@/lib/panel";
 
 const LEVEL_NAME: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
@@ -131,7 +132,7 @@ export default function SoloGame() {
     setBoard(b);
     if (b.values.every((v) => v)) {
       const wrong = b.values.map((v, i) => (v !== solution[i] ? i : -1)).filter((i) => i >= 0);
-      if (!wrong.length) finish(sv, true, elapsed);
+      if (!wrong.length) { setBoard({ ...b, selected: null }); finish(sv, true, elapsed); }
       // With checking on, wrong digits are already marked; only check-at-end needs the summary.
       else if (!limit) setNotQuite(wrong);
     }
@@ -238,9 +239,8 @@ export default function SoloGame() {
       <button className="btn" onClick={() => { window.location.href = `/play?d=${save.difficulty}&new=1`; }}>New puzzle</button>
       <button className="btn btn-text" onClick={() => { reveal(); setSave({ ...save, status: "ended" }); }}>Show solution</button>
     </>
-  ) : save.status === "solved" ? (
-    <Results save={save} result={result} onNew={(d) => { window.location.href = `/play?d=${d}&new=1`; }} />
   ) : null;
+  const solved = save.status === "solved";
   // After giving up, the solved board stays visible with a small summary below it.
   const ended = save.status === "ended";
 
@@ -273,12 +273,13 @@ export default function SoloGame() {
             shakeCell={shake}
             sweepCells={sweep}
             largeDigits={settings.largeDigits}
-            hintCells={hint?.focus ?? revealed ?? undefined}
-            cover={paused || (done && !ended) ? cover : null}
+            hintCells={hint?.focus}
+            revealCells={revealed ?? undefined}
+            cover={paused || save.status === "failed" ? cover : null}
           />
         </div>
         <div className={s.side}>
-          {settings.showClock && <div className={s.sideClock}><Clock ms={elapsed} /></div>}
+          {solved ? <Results save={save} result={result} onNew={(d) => { window.location.href = `/play?d=${d}&new=1`; }} /> : <>
           <div className={s.meta}>
             <MistakeCounter mistakes={save.mistakes} limit={limit} />
             {save.unranked && <span className="muted">Unranked</span>}
@@ -302,25 +303,30 @@ export default function SoloGame() {
               <button className="btn btn-text" onClick={() => setNotQuite(null)}>Keep looking</button>
             </div>
           )}
-          <ToolBar
-            notesMode={board.notesMode}
-            onUndo={undo}
-            onErase={erase}
-            onNotes={toggleNotes}
-            onAutoNotes={autoNotes}
-            onHint={doHint}
-          />
-          <NumberPad active={activeDigit} remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
+          {!done && (
+            <div className={s.controls}>
+              <ToolBar
+                notesMode={board.notesMode}
+                onUndo={undo}
+                onErase={erase}
+                onNotes={toggleNotes}
+                onAutoNotes={autoNotes}
+                onHint={doHint}
+              />
+              <NumberPad active={activeDigit} remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
+            </div>
+          )}
           {help && <KeyHelp onClose={() => setHelp(false)} />}
+          </>}
         </div>
       </div>
       {sheet === "menu" && (
         <Sheet label="Game menu" onClose={() => setSheet(null)}>
           <h2>{LEVEL_NAME[save.difficulty]}</h2>
           {!done && <button className="btn btn-block" onClick={() => setSheet("restart")}>Restart puzzle</button>}
-          {!done && <button className="btn btn-block" onClick={() => setSheet("end")}>End game and show solution</button>}
+          {!done && <button className="btn btn-block btn-danger" onClick={() => setSheet("end")}>End game and show solution</button>}
           <button className="btn btn-block" onClick={() => { window.location.href = `/play?d=${save.difficulty}&new=1`; }}>New puzzle</button>
-          <Link className="btn btn-block" href="/rules">How to play</Link>
+          <button className="btn btn-block" onClick={() => { setSheet(null); usePanel.getState().show("rules"); }}>How to play</button>
           <button className="btn btn-block" onClick={() => { setSheet(null); setHelp(true); }}>Keyboard shortcuts</button>
           <button className="btn btn-text btn-block" onClick={() => setSheet(null)}>Close</button>
         </Sheet>
@@ -329,16 +335,16 @@ export default function SoloGame() {
         <Sheet label="Restart puzzle" onClose={() => setSheet(null)}>
           <h2>Restart this puzzle?</h2>
           <p className="muted">Clears your digits and notes. The clock, mistakes and hints stay as they are.</p>
-          <button className="btn btn-primary btn-block" onClick={restart}>Restart</button>
-          <button className="btn btn-block" onClick={() => setSheet(null)}>Cancel</button>
+          <button className="btn btn-primary btn-block" onClick={() => setSheet(null)}>Keep my progress</button>
+          <button className="btn btn-danger btn-block" onClick={restart}>Restart</button>
         </Sheet>
       )}
       {sheet === "end" && (
         <Sheet label="End game" onClose={() => setSheet(null)}>
           <h2>End this game?</h2>
           <p className="muted">{save.unranked ? "The solution will be shown." : "The solution will be shown, and it counts as a loss, so your streak resets."}</p>
-          <button className="btn btn-primary btn-block" onClick={endGame}>End game</button>
-          <button className="btn btn-block" onClick={() => setSheet(null)}>Keep playing</button>
+          <button className="btn btn-primary btn-block" onClick={() => setSheet(null)}>Keep playing</button>
+          <button className="btn btn-danger btn-block" onClick={endGame}>End game</button>
         </Sheet>
       )}
       <div className="sr-only" aria-live="polite">{announce}</div>
@@ -356,26 +362,37 @@ function Results({ save, result, onNew }: { save: SoloSave; result: { best: bool
     setShared(r === "copied" ? "Copied" : r === "shared" ? "Shared" : "");
   };
   return (
-    <>
-      <p className="overline">{LEVEL_NAME[save.difficulty]}</p>
-      <h1>Solved in {formatTime(save.elapsedMs)}</h1>
-      <p className="muted">
-        {save.mistakes} {save.mistakes === 1 ? "mistake" : "mistakes"} · {save.hints} {save.hints === 1 ? "hint" : "hints"}
-        {result?.best ? " · Personal best" : ""}
-        {result ? ` · Streak ${result.stats.streak}` : ""}
-      </p>
+    <div className={s.results} role="status">
+      <div>
+        <p className="overline">{LEVEL_NAME[save.difficulty]} · Solved</p>
+        <h1>{result?.best ? "A new best!" : pick(save.id, CHEERS)}</h1>
+      </div>
+      <div className={s.resultStats}>
+        <div><strong>{formatTime(save.elapsedMs)}</strong><span>Time</span></div>
+        <div><strong>{save.mistakes}</strong><span>{save.mistakes === 1 ? "Mistake" : "Mistakes"}</span></div>
+        <div><strong>{result ? result.stats.streak : save.hints}</strong><span>{result ? "Streak" : save.hints === 1 ? "Hint" : "Hints"}</span></div>
+      </div>
       {guest && result && (
-        <div className="card stack" style={{ gap: 8, maxWidth: 340 }}>
+        <div className="card stack" style={{ gap: 8 }}>
           <strong>Save your streak</strong>
           <p className="muted" style={{ fontSize: 14 }}>Sign in to keep your {result.stats.streak > 1 ? `${result.stats.streak}-game streak` : "results"} and play with friends. Games you played here come with you.</p>
           <button className="btn btn-primary" onClick={() => signInWithGoogle("/")}>Continue with Google</button>
         </div>
       )}
-      <button className={`btn ${guest ? "" : "btn-primary"}`} onClick={() => onNew(save.difficulty)} autoFocus={!guest}>New puzzle</button>
-      <button className="btn" onClick={share} aria-live="polite">{shared || "Share result"}</button>
-      <Link className="btn btn-text" href="/">Home</Link>
-    </>
+      <button className={`btn btn-block ${guest ? "" : "btn-primary"}`} onClick={() => onNew(save.difficulty)}>New {LEVEL_NAME[save.difficulty]} puzzle</button>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn" style={{ flex: 1 }} onClick={share} aria-live="polite">{shared || "Share result"}</button>
+        <Link className="btn" style={{ flex: 1 }} href="/">Home</Link>
+      </div>
+    </div>
   );
+}
+
+const CHEERS = ["Nicely done.", "Solved!", "Clean finish.", "That's the one.", "All nine, everywhere."];
+/** A stable pick per game, so a re-render doesn't change the headline. */
+function pick(seed: string, list: string[]) {
+  let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return list[Math.abs(h) % list.length];
 }
 
 function KeyHelp({ onClose }: { onClose: () => void }) {
@@ -386,7 +403,7 @@ function KeyHelp({ onClose }: { onClose: () => void }) {
   return (
     <div className="card" role="dialog" aria-label="Keyboard shortcuts">
       <div className="row"><strong className="label">Keyboard</strong><span className="spacer" /><button className="btn btn-text" onClick={onClose}>Close</button></div>
-      {rows.map(([k, v]) => <div key={k} className="row" style={{ fontSize: 14 }}><span className="tabular" style={{ minWidth: 150 }}>{k}</span><span className="muted">{v}</span></div>)}
+      {rows.map(([k, v]) => <div key={k} className="row" style={{ fontSize: 14 }}><span style={{ minWidth: 150, display: "inline-flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>{k.split(" or ").map((x, i) => <span key={x}>{i > 0 && <span className="muted">or </span>}<kbd>{x}</kbd></span>)}</span><span className="muted">{v}</span></div>)}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Board, Cursor } from "@/components/Board";
 import { Clock, formatTime, MistakeCounter, NumberPad, ToolBar } from "@/components/Controls";
 import s from "@/components/Game.module.css";
-import { BackIcon, FlagIcon, PauseIcon } from "@/components/Icons";
+import { BackIcon, EyeIcon, FlagIcon, FogIcon, PauseIcon } from "@/components/Icons";
 import { Sheet } from "@/components/Sheet";
 import { buzz, useWakeLock } from "@/game/qol";
 import { Badge } from "@/components/Badge";
@@ -61,6 +61,9 @@ export default function MatchGame() {
   const [connected, setConnected] = useState(true);
   const [cursors, setCursors] = useState<Record<string, number>>({});
   const [note, setNote] = useState("");
+  const [reactOpen, setReactOpen] = useState(false);
+  // Notes float over the board for a few seconds, then clear.
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
   const [announce, setAnnounce] = useState("");
   const [shake, setShake] = useState<number | null>(null);
   const [sweep, setSweep] = useState<Set<number>>(new Set());
@@ -259,7 +262,6 @@ export default function MatchGame() {
         const what = unitsText(p.units);
         sfx.milestone();
         setCues((c) => ({ ...c, [p.user_id]: { ...c[p.user_id], milestone: what, milestoneAt: Date.now() } }));
-        setNote(`${nameOf(p.user_id)} finished ${what}`);
         setAnnounce(`${nameOf(p.user_id)} finished ${what}`);
       });
       ch.on("broadcast", { event: "powerup_earned" }, ({ payload }) => {
@@ -575,13 +577,12 @@ export default function MatchGame() {
     cover = (<><p className="overline">Starting in</p><p style={{ fontSize: 64, lineHeight: 1, fontWeight: 600 }} className="tabular" aria-live="assertive">{countdown}</p></>);
   } else if (paused && !finished) {
     cover = (<><h2>Paused</h2><p className="muted">Resumes automatically after 2 minutes.</p><button className="btn btn-primary" onClick={() => sb.rpc("resume_match", { match_id: id }).then(() => load())}>Resume</button></>);
-  } else if (finished && !finishAnyway) {
-    const offerFrom = rematchOffer ? st.players.find((p) => p.user_id === rematchOffer.from)?.username ?? "Your opponent" : null;
-    cover = <Results st={st} me={me} h2h={h2h} onRematch={rematch} onHome={() => router.push("/")} offerFrom={offerFrom} rematching={rematching}
-      onFinish={versus && meP?.outcome !== "won" ? () => setFinishAnyway(true) : undefined} />;
   } else if (iAmDone && !finished) {
     cover = (<><h2>{meP?.outcome === "left" ? "You left" : versus ? "You're out" : "Out of mistakes"}</h2><p className="muted">The others are still playing. You can watch the race until it ends.</p><button className="btn" onClick={() => router.push("/")}>Home</button></>);
   }
+  const showResults = finished && !finishAnyway;
+  const offerFrom = rematchOffer ? st.players.find((p) => p.user_id === rematchOffer.from)?.username ?? "Your opponent" : null;
+  const canAct = !showResults && !(iAmDone && !finished);
 
   // Interactive cues for the opponents' rows and the board.
   const recent = (at: number | undefined, ms: number) => at !== undefined && now - at < ms;
@@ -593,7 +594,7 @@ export default function MatchGame() {
   const myPowerups = (meP?.powerups ?? []) as Powerup[];
   const cueText = (p: Player) => {
     const c = cues[p.user_id];
-    if (!c?.milestone) return "No rows, columns or boxes yet";
+    if (!c?.milestone) return "Warming up";
     const ago = Math.round((now - (c.milestoneAt ?? now)) / 1000);
     return ago < 5 ? `Just finished ${c.milestone}` : `Finished ${c.milestone} · ${ago < 60 ? `${ago}s` : `${Math.floor(ago / 60)}m`} ago`;
   };
@@ -606,12 +607,13 @@ export default function MatchGame() {
       <header className={s.top}>
         <div className={s.topLeft}>
           <button className={s.iconBtn} onClick={() => (finished ? router.push("/") : setConfirmLeave(true))} aria-label="Leave match"><BackIcon /></button>
-          <span className={s.title}>{match.chaos ? "Chaos" : versus ? "Versus" : "Co-op"} · {LEVEL[match.difficulty]}</span>
+          <span className={s.title}>{match.chaos ? "Chaos" : versus ? "Versus" : "Co-op"}<span className={s.titleLevel}> · {LEVEL[match.difficulty]}</span></span>
+          <span className="sr-only">, {LEVEL[match.difficulty]}</span>
         </div>
         <Clock ms={finished && !finishAnyway ? Math.max(...st.players.map((p) => p.finished_ms ?? 0), 0) || elapsed : elapsed} limitMs={timeLimitMs} className={s.topClock} />
         <div className={s.topRight}>
           {versus && !finished && !iAmDone && countdown <= 0 && (
-            <button className={s.iconBtn} onClick={() => setConfirmResign(true)} aria-label="Resign"><FlagIcon /></button>
+            <button className={s.iconBtn} onClick={() => setConfirmResign(true)}><FlagIcon /><span>Resign</span></button>
           )}
           {!versus && !finished && countdown <= 0 && (
             <button className={s.iconBtn} disabled={paused || (meP?.pauses_used ?? 0) >= 3} aria-label={`Pause for everyone, ${3 - (meP?.pauses_used ?? 0)} left`}
@@ -640,9 +642,17 @@ export default function MatchGame() {
             fogNotes={fogged}
             cover={cover}
           />
+          {reactOpen && !finished ? (
+            <div className={s.reactions} role="group" aria-label="Send a reaction">
+              {REACTIONS.map((r) => (
+                <button key={r.emoji} type="button" className={s.reactBtn} onClick={() => { react(r.emoji); setReactOpen(false); }} aria-label={`Send ${r.label}`} title={r.label}>{r.emoji}</button>
+              ))}
+            </div>
+          ) : note && !cover ? <div key={note} className={s.boardNote} role="status">{note}</div> : null}
         </div>
         <div className={s.side}>
-          <div className={s.sideClock}><Clock ms={elapsed} limitMs={timeLimitMs} /></div>
+          {showResults && <Results st={st} me={me} h2h={h2h} onRematch={rematch} onHome={() => router.push("/")} offerFrom={offerFrom} rematching={rematching}
+            onFinish={versus && meP?.outcome !== "won" ? () => setFinishAnyway(true) : undefined} />}
           <div className={s.strip} aria-label="Players">
             {versus ? (
               <>
@@ -653,7 +663,7 @@ export default function MatchGame() {
                   return (
                   <PlayerBar key={p.user_id} name={p.user_id === me ? "You" : p.username} badge={p.username} colour={p.badge_colour} fill={seatColour(p.user_id)}
                     value={peeking && them && peek!.cells[p.user_id] !== undefined ? peek!.cells[p.user_id] : p.correct_cells}
-                    total={match.empty_cells} mistakes={p.mistakes} limit={match.mistake_limit} compact={st.players.length > 3}
+                    total={match.empty_cells} mistakes={p.mistakes} limit={match.mistake_limit} compact={st.players.length >= 3}
                     hidden={hide} cue={hide ? cueText(p) : undefined} peeked={live && them && !hide}
                     flame={live && !p.outcome && them && (p.streak ?? 0) >= FLAME_AT && recent(cues[p.user_id]?.streakAt, STREAK_MS)}
                     stretch={live && !p.outcome && match.empty_cells - p.correct_cells < STRETCH}
@@ -681,8 +691,7 @@ export default function MatchGame() {
               </>
             )}
           </div>
-          {fogged ? <div className={`${s.banner} ${s.fogBanner}`} role="status">{fog.by} fogged your notes. They clear in {Math.ceil((fog.until - now) / 1000)}s</div>
-            : note && <div className={s.banner} role="status">{note}</div>}
+          {fogged && <div className={`${s.banner} ${s.fogBanner}`} role="status">{fog.by} fogged your notes. They clear in {Math.ceil((fog.until - now) / 1000)}s</div>}
           {match.chaos && !finished && countdown <= 0 && !iAmDone && (
             <div className={s.powerups} role="group" aria-label="Power-ups">
               {(["fog", "peek"] as const).map((k) => {
@@ -690,38 +699,36 @@ export default function MatchGame() {
                 return (
                   <button key={k} type="button" className={s.powerBtn} title={k === "fog" ? "Blur everyone else's notes for 10 seconds" : "See exactly how far everyone is, for 6 seconds"} disabled={!n || usingPowerup || paused} onClick={() => spendPowerup(k)}
                     aria-label={`${k === "fog" ? "Fog: blur everyone else's notes for 10 seconds" : "Peek: see exactly how far everyone is"}, ${n} held`}>
-                    <strong>{k === "fog" ? "Fog" : "Peek"}</strong> <span className="tabular">×{n}</span>
+                    {k === "fog" ? <FogIcon /> : <EyeIcon />}<strong>{k === "fog" ? "Fog" : "Peek"}</strong> <span className="tabular">×{n}</span>
                   </button>
                 );
               })}
               {!myPowerups.length && <p className={s.powerHint}>Finish a box to earn a power-up.</p>}
             </div>
           )}
-          {!finished && countdown <= 0 && (
-            <div className={s.reactions} role="group" aria-label="Send a reaction">
-              {REACTIONS.map((r) => (
-                <button key={r.emoji} type="button" className={s.reactBtn} onClick={() => react(r.emoji)} aria-label={`Send ${r.label}`} title={r.label}>{r.emoji}</button>
-              ))}
+          {canAct && (
+            <div className={`${s.controls} ${countdown > 0 && !finished ? s.waiting : ""}`}>
+              <ToolBar notesMode={board.notesMode} onUndo={undo} onErase={erase} onNotes={() => setBoard({ ...board, notesMode: !board.notesMode })}
+                onReact={!finished && countdown <= 0 ? () => setReactOpen((o) => !o) : undefined} reactOpen={reactOpen} />
+              <NumberPad active={activeDigit} remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
             </div>
           )}
-          <ToolBar notesMode={board.notesMode} onUndo={undo} onErase={erase} onNotes={() => setBoard({ ...board, notesMode: !board.notesMode })} />
-          <NumberPad active={activeDigit} remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
         </div>
       </div>
       {confirmLeave && (
         <Sheet label="Leave match" onClose={() => setConfirmLeave(false)}>
           <h2>Leave match?</h2>
           <p className="muted">{versus ? (duel ? "This counts as a loss, unless the match is less than 30 seconds old." : "You'll be out of the race, and the others play on.") : "The others can finish without you, and you can't come back."}</p>
-          <button className="btn btn-primary btn-block" onClick={leave}>Leave</button>
-          <button className="btn btn-block" onClick={() => setConfirmLeave(false)} autoFocus>Keep playing</button>
+          <button className="btn btn-primary btn-block" onClick={() => setConfirmLeave(false)} autoFocus>Keep playing</button>
+          <button className="btn btn-danger btn-block" onClick={leave}>Leave</button>
         </Sheet>
       )}
       {confirmResign && (
         <Sheet label="Resign" onClose={() => setConfirmResign(false)}>
           <h2>Resign this match?</h2>
           <p className="muted">{duel ? `${opp?.username ?? "Your opponent"} wins, and it counts as a loss for you.` : "You'll be out of the race, and it counts as a loss for you. The others play on."} You'll stay here to see the result and can ask for a rematch.</p>
-          <button className="btn btn-primary btn-block" onClick={resign}>Resign</button>
-          <button className="btn btn-block" onClick={() => setConfirmResign(false)} autoFocus>Keep playing</button>
+          <button className="btn btn-primary btn-block" onClick={() => setConfirmResign(false)} autoFocus>Keep playing</button>
+          <button className="btn btn-danger btn-block" onClick={resign}>Resign</button>
         </Sheet>
       )}
       <div className="sr-only" aria-live="polite">{announce}</div>
@@ -760,7 +767,10 @@ function PlayerBar(p: {
         ))}
       </span>
       {p.hidden ? (
-        <span className={`muted ${s.cue}`}>{p.cue}</span>
+        <>
+          <div className={`${s.bar} ${s.barHidden}`} aria-hidden />
+          <span className={`muted ${s.cue}`}>{p.cue}</span>
+        </>
       ) : (
         <>
           <div className={s.bar} aria-hidden><div className={s.barFill} style={{ width: `${(100 * p.value) / Math.max(1, p.total)}%`, background: p.fill }} /></div>
@@ -780,7 +790,6 @@ function Results({ st, me, h2h, onRematch, onHome, onFinish, offerFrom, rematchi
   const winner = st.players.find((p) => p.user_id === m.winner_id);
   let headline = "";
   let detail = "";
-  let standings: string[] = [];
   if (m.mode === "versus") {
     const duel = st.players.length === 2;
     if (m.result === "void") { headline = "Match voided"; detail = "It ended in the first 30 seconds, so it does not count."; }
@@ -792,30 +801,45 @@ function Results({ st, me, h2h, onRematch, onHome, onFinish, offerFrom, rematchi
     const ranked = [...st.players].sort((a, b) =>
       Number(b.user_id === m.winner_id) - Number(a.user_id === m.winner_id) || b.correct_cells - a.correct_cells || a.mistakes - b.mistakes);
     const line = (p: Player) => `${p.user_id === me ? "You" : p.username}: ${p.finished_ms ? formatTime(p.finished_ms) : `${p.correct_cells}/${m.empty_cells}`}${p.outcome === "left" ? " (left)" : ""}, ${p.mistakes} ${p.mistakes === 1 ? "mistake" : "mistakes"}`;
-    if (duel || m.result === "void") detail ||= ranked.map(line).join(" · ");
-    else standings = ranked.map(line);
+    if (m.result === "void") detail ||= ranked.map(line).join(" · ");
   } else {
     headline = m.result === "solved" ? `Solved in ${formatTime(meP?.finished_ms ?? 0)}` : m.result === "mistakes" ? "Out of mistakes" : m.result === "time" ? "Out of time" : "Game over";
     const placed: Record<string, number> = {};
     for (const mv of st.moves) if (mv.correct) placed[mv.user_id] = (placed[mv.user_id] ?? 0) + 1;
     detail = st.players.map((p) => `${p.user_id === me ? "You" : p.username} placed ${placed[p.user_id] ?? 0}`).join(" · ") + ` · ${m.team_mistakes} ${m.team_mistakes === 1 ? "mistake" : "mistakes"}`;
   }
+  const order = [...st.players].sort((a, b) =>
+    Number(b.user_id === m.winner_id) - Number(a.user_id === m.winner_id) || (a.finished_ms ?? 1e12) - (b.finished_ms ?? 1e12) || b.correct_cells - a.correct_cells || a.mistakes - b.mistakes);
   return (
-    <>
-      <p className="overline">{modeName(m)} · {LEVEL[m.difficulty]}</p>
-      <h1>{headline}</h1>
-      {detail && <p className="muted" style={{ maxWidth: 360 }}>{detail}</p>}
-      {standings.length > 0 && (
-        <ol className="muted" aria-label="Standings" style={{ textAlign: "left", margin: 0, paddingLeft: 24, fontSize: 14, lineHeight: 1.5 }}>
-          {standings.map((l) => <li key={l}>{l}</li>)}
-        </ol>
+    <div className={s.results} role="status">
+      <div>
+        <p className="overline">{modeName(m)} · {LEVEL[m.difficulty]}</p>
+        <h1>{headline}</h1>
+        {m.mode !== "versus" && detail && <p className="muted" style={{ fontSize: 14 }}>{detail}</p>}
+        {m.result === "void" && <p className="muted" style={{ fontSize: 14 }}>{detail}</p>}
+      </div>
+      {m.mode === "versus" && m.result !== "void" && (
+        <table className={s.standings} aria-label="Standings">
+          <tbody>
+            {order.map((p, i) => (
+              <tr key={p.user_id} className={p.user_id === me ? s.meRow : undefined}>
+                <td style={{ width: 24 }} className="muted">{i + 1}</td>
+                <td>{p.user_id === me ? "You" : p.username}{p.outcome === "left" ? <span className="muted"> · left</span> : null}</td>
+                <td>{p.finished_ms ? formatTime(p.finished_ms) : `${p.correct_cells}/${m.empty_cells}`}</td>
+                <td className="muted" style={{ width: 56 }}>{p.mistakes} ✕</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
-      {h2h && <p className="muted">Head to head: {h2h.wins}–{h2h.losses}{h2h.draws ? `–${h2h.draws}` : ""}</p>}
+      {h2h && <p className="muted" style={{ fontSize: 14 }}>Head to head: {h2h.wins} {h2h.wins === 1 ? "win" : "wins"}, {h2h.losses} {h2h.losses === 1 ? "loss" : "losses"}{h2h.draws ? `, ${h2h.draws} ${h2h.draws === 1 ? "draw" : "draws"}` : ""}</p>}
       {offerFrom && <p role="status"><strong>{offerFrom} wants a rematch.</strong></p>}
-      <button className="btn btn-primary" onClick={onRematch} disabled={rematching} autoFocus>{offerFrom ? "Accept rematch" : "Rematch"}</button>
-      {onFinish && <button className="btn" onClick={onFinish}>Finish anyway</button>}
-      <button className="btn btn-text" onClick={onHome}>Home</button>
-    </>
+      <button className="btn btn-primary btn-block" onClick={onRematch} disabled={rematching}>{offerFrom ? "Accept rematch" : "Rematch"}</button>
+      <div className="row" style={{ gap: 8 }}>
+        {onFinish && <button className="btn" style={{ flex: 1 }} onClick={onFinish}>Keep solving</button>}
+        <button className="btn" style={{ flex: 1 }} onClick={onHome}>Home</button>
+      </div>
+    </div>
   );
 }
 

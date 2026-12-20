@@ -10,9 +10,14 @@ import { syncSoloResults } from "@/lib/sync";
 import { refreshPush } from "@/lib/push";
 import { sfx } from "@/game/sound";
 import s from "./Chrome.module.css";
-import { BellIcon, SettingsIcon } from "./Icons";
+import { BellIcon, FriendsIcon, ProfileIcon, SettingsIcon, SoloIcon } from "./Icons";
 import { LEVELS } from "@/game/levels";
 import { modeName } from "@/game/modes";
+import { usePanel } from "@/lib/panel";
+import { Panel } from "./Panel";
+import { SettingsContent } from "./SettingsContent";
+import { InboxContent } from "./InboxContent";
+import { RulesContent } from "./RulesContent";
 
 const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
@@ -33,6 +38,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     await onlineChannel.current.track({ status });
   };
   const inGame = path.startsWith("/match/") || path.startsWith("/play");
+  const panel = usePanel();
+  // A new screen closes any open panel.
+  useEffect(() => { usePanel.getState().close(); }, [path]);
 
   // Theme and palette
   const palette = useSettings((x) => x.palette);
@@ -92,7 +100,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       if (seen.has(t.id)) return;
       seen.add(t.id);
       sessionStorage.setItem("nines-seen", JSON.stringify([...seen].slice(-200)));
-      useSession.getState().toast(t);
+      // Home and the inbox already list match invites, so a toast there would say it twice.
+      const listed = Boolean(t.requestId) && (location.pathname === "/" || location.pathname === "/inbox");
+      if (!listed) useSession.getState().toast(t);
       sfx.request();
       if (document.hidden && "Notification" in window && Notification.permission === "granted") {
         try { new Notification("Nines", { body: t.text, icon: "/icon.svg", tag: t.id }); } catch {}
@@ -207,12 +217,13 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     })();
   }, [uid, session.version, path]);
 
-  const tabs = [
-    { href: "/", label: "Play" },
-    { href: "/friends", label: "Friends" },
-    { href: "/profile", label: "Profile" },
-  ];
-  const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const tabs = session.profile ? [
+    { href: "/", label: "Play", icon: <SoloIcon /> },
+    { href: "/friends", label: "Friends", icon: <FriendsIcon /> },
+    { href: "/profile", label: "Profile", icon: <ProfileIcon /> },
+  ] : [];
+  // Pages reached from Play (invite, lobby, rules) keep the Play tab lit.
+  const current = (href: string) => (href === "/" ? path === "/" || /^\/(invite|lobby|rules|inbox)/.test(path) : path.startsWith(href));
   const hideChrome = inGame || path.startsWith("/welcome");
 
   return (
@@ -222,31 +233,34 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           <div className={s.topInner}>
             <Link href="/" className={s.logo}><span className={s.mark} aria-hidden>{Array.from({ length: 9 }, (_, i) => <span key={i} />)}</span>Nines</Link>
             <nav className={s.links} aria-label="Main">
-              {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.label}</Link>)}
+              {tabs.filter((t) => t.href !== "/profile").map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.label}</Link>)}
             </nav>
             <div className={s.icons}>
               {session.profile && (
-                <Link href="/inbox" className={s.icon} aria-label={`Inbox${pending ? `, ${pending} waiting` : ""}`}>
+                <button type="button" className={s.icon} onClick={() => panel.show("inbox")} aria-label={`Inbox${pending ? `, ${pending} waiting` : ""}`}>
                   <BellIcon />{pending > 0 && <span className={s.dot}>{pending}</span>}
-                </Link>
+                </button>
               )}
-              <Link href="/settings" className={s.icon} aria-label="Settings"><SettingsIcon /></Link>
+              <button type="button" className={s.icon} onClick={() => panel.show("settings")} aria-label="Settings"><SettingsIcon /></button>
               {session.profile && (
                 <Link href="/profile" className={s.icon} aria-label="Profile">
-                  <span className="badge" style={{ background: badgeColour(session.profile.badge_colour), width: 28, height: 28, fontSize: 12 }}>{session.profile.username[0]}</span>
+                  <span className="badge" style={{ background: badgeColour(session.profile.badge_colour), width: 30, height: 30, fontSize: 13 }}>{session.profile.username[0]}</span>
                 </Link>
               )}
             </div>
           </div>
         </header>
       )}
-      {children}
-      {!hideChrome && (
+      <div className={`app-main ${hideChrome ? "app-main-full" : ""} ${!hideChrome && !tabs.length ? "app-main-notabs" : ""}`}>{children}</div>
+      {panel.open === "settings" && <Panel title="Settings" onClose={panel.close}><SettingsContent /></Panel>}
+      {panel.open === "inbox" && <Panel title="Inbox" onClose={panel.close}><InboxContent /></Panel>}
+      {panel.open === "rules" && <Panel title="How to play" onClose={panel.close}><RulesContent /></Panel>}
+      {!hideChrome && tabs.length > 0 && (
         <nav className={s.tabs} aria-label="Main">
-          {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.label}</Link>)}
+          {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.icon}<span>{t.label}</span></Link>)}
         </nav>
       )}
-      <div className={s.toasts} aria-live="polite">
+      <div className={`${s.toasts} ${hideChrome ? s.toastsTop : ""}`} aria-live="polite">
         {session.toasts.map((t) => (
           <div key={t.id} className={s.toast} role="status">
             <span style={{ flex: 1 }}>{t.text}</span>

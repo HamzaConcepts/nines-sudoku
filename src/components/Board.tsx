@@ -19,6 +19,8 @@ export interface BoardProps {
   shakeCell?: number | null;
   sweepCells?: Set<number>;
   hintCells?: Set<number>;
+  /** Cells filled in for the player after giving up: shown quieter than their own digits. */
+  revealCells?: Set<number>;
   cover?: ReactNode;
   largeDigits?: boolean;
   /** Interactive versus: a faint tint on the box (0-8) each opponent is working in. */
@@ -43,8 +45,7 @@ export const Board = memo(function Board(p: BoardProps) {
   // A filled selected cell names the digit; otherwise the last digit pressed does.
   const focus = p.highlightSame === false ? 0 : (sel !== null && state.values[sel]) || p.activeDigit || 0;
   const cursorAt = new Map((p.cursors ?? []).map((x) => [x.cell, x]));
-  const ghostAt = new Map<number, string>();
-  for (const g of p.ghosts ?? []) if (!ghostAt.has(g.box)) ghostAt.set(g.box, g.colour);
+  const ripple = (p.sweepCells?.size ?? 0) === 81;
 
   return (
     <div className={`${s.wrap} ${p.fogNotes ? s.fog : ""}`} style={{ ["--digit-scale" as string]: p.largeDigits ? 0.68 : 0.58 }}>
@@ -65,17 +66,17 @@ export const Board = memo(function Board(p: BoardProps) {
               if (state.givens[c]) cls.push(s.given);
               if (state.check[c] === "wrong") cls.push(s.wrong);
               if (state.check[c] === "pending") cls.push(s.pending);
-              if (p.conflicts?.has(c) && !state.givens[c]) cls.push(s.conflict);
+              if (p.conflicts?.has(c) && !state.givens[c] && state.check[c] !== "wrong") cls.push(s.conflict);
               if (p.shakeCell === c) cls.push(s.shake);
-              if (p.sweepCells?.has(c)) cls.push(s.sweep);
+              if (p.sweepCells?.has(c)) cls.push(ripple ? s.ripple : s.sweep);
               if (p.hintCells?.has(c)) cls.push(s.hint);
-              const colour = !state.givens[c] && v && state.check[c] !== "wrong" ? p.colourOf?.(state.owner[c]) : undefined;
+              if (p.revealCells?.has(c)) cls.push(s.revealed);
+              const colour = !state.givens[c] && v && state.check[c] !== "wrong" && !p.revealCells?.has(c) ? p.colourOf?.(state.owner[c]) : undefined;
               const cur = cursorAt.get(c);
-              const ghost = ghostAt.get(boxOf(c));
-              if (ghost) cls.push(s.ghost);
               const style: Record<string, string> = {};
               if (colour) style.color = colour;
-              if (ghost) style["--ghost"] = ghost;
+              // Solved: the sweep ripples out box by box.
+              if (ripple) style.animationDelay = `${boxOf(c) * 45 + (c % 3) * 15}ms`;
               return (
                 <button
                   key={c}
@@ -85,12 +86,12 @@ export const Board = memo(function Board(p: BoardProps) {
                   aria-selected={c === sel}
                   aria-label={describe(state, c)}
                   className={cls.join(" ")}
-                  style={colour || ghost ? style : undefined}
+                  style={colour || ripple ? style : undefined}
                   onPointerDown={(e) => { e.preventDefault(); p.onSelect(c); }}
                   onClick={() => p.onSelect(c)}
                   data-cell={c}
                 >
-                  {v ? <span className={s.digit}>{v}</span> : state.notes[c] ? (
+                  {v ? <span key={v} className={s.digit}>{v}</span> : state.notes[c] ? (
                     <span className={s.notes} aria-hidden>
                       {Array.from({ length: 9 }, (_, i) => {
                         const has = (state.notes[c] & bit(i + 1)) !== 0;
@@ -107,6 +108,10 @@ export const Board = memo(function Board(p: BoardProps) {
               );
             })}
           </div>
+        ))}
+        {(p.ghosts ?? []).map((g) => (
+          <span key={g.colour} className={s.ghostBox} aria-hidden
+            style={{ left: `${(g.box % 3) * 100 / 3}%`, top: `${Math.floor(g.box / 3) * 100 / 3}%`, borderColor: g.colour }} />
         ))}
         {p.cover && <div className={s.cover}>{p.cover}</div>}
       </div>

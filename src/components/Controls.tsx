@@ -1,6 +1,6 @@
 "use client";
 import s from "./Game.module.css";
-import { EraseIcon, GridIcon, HintIcon, NotesIcon, UndoIcon } from "./Icons";
+import { EraseIcon, GridIcon, HintIcon, NotesIcon, SmileIcon, UndoIcon } from "./Icons";
 
 export function NumberPad(p: { remaining: number[]; notesMode: boolean; onDigit: (d: number) => void; active?: number }) {
   return (
@@ -34,19 +34,23 @@ export interface ToolBarProps {
   onHint?: () => void;
   hintDisabled?: boolean;
   onAutoNotes?: () => void;
+  /** Matches: opens the reactions. */
+  onReact?: () => void;
+  reactOpen?: boolean;
 }
 
 export function ToolBar(p: ToolBarProps) {
-  const tools = 3 + (p.onHint ? 1 : 0) + (p.onAutoNotes ? 1 : 0);
+  const tools = 3 + (p.onHint ? 1 : 0) + (p.onAutoNotes ? 1 : 0) + (p.onReact ? 1 : 0);
   return (
     <div className={s.tools} style={{ ["--tool-count" as string]: tools }} role="toolbar" aria-label="Tools">
       <button type="button" className={s.tool} onClick={p.onUndo}><UndoIcon />Undo</button>
       <button type="button" className={s.tool} onClick={p.onErase}><EraseIcon />Erase</button>
       <button type="button" className={`${s.tool} ${p.notesMode ? s.toolOn : ""}`} aria-pressed={p.notesMode} onClick={p.onNotes}>
-        <NotesIcon />Notes {p.notesMode ? "on" : "off"}
+        <NotesIcon />Notes
       </button>
-      {p.onAutoNotes && <button type="button" className={s.tool} onClick={p.onAutoNotes}><GridIcon />Auto-notes</button>}
+      {p.onAutoNotes && <button type="button" className={s.tool} onClick={p.onAutoNotes} title="Fill every empty cell with its possible digits"><GridIcon />Fill notes</button>}
       {p.onHint && <button type="button" className={s.tool} onClick={p.onHint} disabled={p.hintDisabled}><HintIcon />Hint</button>}
+      {p.onReact && <button type="button" className={s.tool} onClick={p.onReact} aria-expanded={p.reactOpen}><SmileIcon />React</button>}
     </div>
   );
 }

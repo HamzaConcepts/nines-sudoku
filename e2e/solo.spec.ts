@@ -10,16 +10,16 @@ async function game(page: Page) {
 
 async function startSnack(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Snack Size" }).click();
+  await page.getByRole("button", { name: /^Snack Size,/ }).click();
   await expect(page.getByText("Only 18 blanks")).toBeVisible();
-  await page.getByRole("button", { name: "Play solo" }).click();
+  await page.getByRole("button", { name: "Play Snack Size" }).click();
   await expect(page.getByRole("grid", { name: "Sudoku board" })).toBeVisible();
 }
 
 test("home lists the five levels with their names", async ({ page }) => {
   await page.goto("/");
   for (const name of ["Snack Size", "Sunday Stroll", "Brain Jog", "Sweaty Palms", "Galaxy Brain"]) {
-    await expect(page.getByRole("button", { name })).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp(`^${name},`) })).toBeVisible();
   }
 });
 
@@ -32,7 +32,7 @@ test("a Snack Size game has 18 blanks and can be solved", async ({ page }) => {
     await page.getByRole("gridcell").nth(c).click();
     await page.getByRole("button", { name: new RegExp(`^${solution[c]}, \\d+ left$`) }).click();
   }
-  await expect(page.getByRole("heading", { name: /Solved in/ })).toBeVisible();
+  await expect(page.getByText(/· Solved$/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Share result" })).toBeVisible();
 });
 
@@ -40,7 +40,8 @@ test("a wrong digit is a strike; notes are not", async ({ page }) => {
   await startSnack(page);
   const { solution, givens } = await game(page);
   const c = givens.findIndex((g) => !g);
-  const wrong = solution[c] === 9 ? 1 : solution[c] + 1;
+  // A digit that is still on the pad (some other blank needs it), so its key is enabled.
+  const wrong = solution.find((d: number, i: number) => !givens[i] && i !== c && d !== solution[c])!;
   await page.getByRole("gridcell").nth(c).click();
   await page.getByRole("button", { name: /^Notes/ }).click();
   await page.getByRole("button", { name: new RegExp(`^${wrong}, `) }).click();
@@ -75,10 +76,11 @@ test("rules explain strikes and winning", async ({ page }) => {
 
 test("pressing a digit highlights it on the board and in notes", async ({ page }) => {
   await startSnack(page);
-  const { givens } = await game(page);
+  const { givens, solution } = await game(page);
   const blanks = givens.map((g, i) => (g ? -1 : i)).filter((i) => i >= 0);
   const [a, b] = blanks;
-  const d = givens.find((g) => g)!; // a digit that appears as a given
+  // A digit still left to place (a fully given digit has its key disabled).
+  const d = solution[blanks[2]];
   await page.getByRole("gridcell").nth(a).click();
   await page.getByRole("button", { name: /^Notes/ }).click();
   await page.getByRole("button", { name: new RegExp(`^${d}, `) }).click();
