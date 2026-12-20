@@ -2,7 +2,7 @@
 import s from "./Game.module.css";
 import { EraseIcon, GridIcon, HintIcon, NotesIcon, UndoIcon } from "./Icons";
 
-export function NumberPad(p: { remaining: number[]; notesMode: boolean; onDigit: (d: number) => void }) {
+export function NumberPad(p: { remaining: number[]; notesMode: boolean; onDigit: (d: number) => void; active?: number }) {
   return (
     <div className={s.pad} role="group" aria-label="Number pad">
       {Array.from({ length: 9 }, (_, i) => {
@@ -12,7 +12,7 @@ export function NumberPad(p: { remaining: number[]; notesMode: boolean; onDigit:
           <button
             key={d}
             type="button"
-            className={`${s.key} ${p.notesMode ? s.keyNotes : ""}`}
+            className={`${s.key} ${p.notesMode ? s.keyNotes : ""} ${p.active === d ? s.keyActive : ""}`}
             disabled={left === 0}
             onClick={() => p.onDigit(d)}
             aria-label={`${d}, ${left} left`}
