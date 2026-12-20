@@ -9,6 +9,7 @@ import { signOut } from "@/lib/auth";
 import { useSession } from "@/lib/session";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { LEVELS } from "@/game/levels";
+import { Panel } from "@/components/Panel";
 
 interface Solo { games: number; wins: number; best_ms: number | null; avg_ms: number | null; streak: number }
 interface H2H { opponent_id: string; username: string; badge_colour: number; games: number; wins: number; losses: number; draws: number }
@@ -20,7 +21,23 @@ function Profile() {
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => { void supabaseBrowser().rpc("player_stats").then(({ data }) => setStats(data)); }, []);
+  const [showH2h, setShowH2h] = useState(false);
   if (!profile) return null;
+  const h2hList = (
+      <section className="stack">
+        <div className="row"><h2 style={{ flex: 1 }}>Head to head</h2>{!!stats?.head_to_head?.length && <span className="overline">W–L–D</span>}</div>
+        {!stats?.head_to_head?.length && <p className="muted">Finish a versus match to start a record.</p>}
+        <ul className="list">
+          {stats?.head_to_head?.map((h) => (
+            <li key={h.opponent_id}>
+              <Badge name={h.username} colour={h.badge_colour} />
+              <strong style={{ flex: 1 }}>{h.username}</strong>
+              <span className="tabular">{h.wins}–{h.losses}{h.draws ? `–${h.draws}` : ""}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+  );
 
   return (
     <main className="page">
@@ -77,19 +94,14 @@ function Profile() {
           </tbody>
         </table>
       </section>
-      <section className="stack">
-        <div className="row"><h2 style={{ flex: 1 }}>Head to head</h2>{!!stats?.head_to_head?.length && <span className="overline">W–L–D</span>}</div>
-        {!stats?.head_to_head?.length && <p className="muted">Finish a versus match to start a record.</p>}
-        <ul className="list">
-          {stats?.head_to_head?.map((h) => (
-            <li key={h.opponent_id}>
-              <Badge name={h.username} colour={h.badge_colour} />
-              <strong style={{ flex: 1 }}>{h.username}</strong>
-              <span className="tabular">{h.wins}–{h.losses}{h.draws ? `–${h.draws}` : ""}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="phone-hide">{h2hList}</div>
+      {!!stats?.head_to_head?.length && (
+        <button type="button" className="summary-btn phone-only" onClick={() => setShowH2h(true)}>
+          <span><strong>Head to head</strong> · {stats.head_to_head.length} {stats.head_to_head.length === 1 ? "rival" : "rivals"}</span>
+          <span className="muted">See all ›</span>
+        </button>
+      )}
+      {showH2h && <Panel title="Head to head" onClose={() => setShowH2h(false)}>{h2hList}</Panel>}
       <section className="stack">
         <div className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--rule)", paddingTop: 12 }}>
           <button className="btn btn-text" onClick={signOut}>Sign out</button>

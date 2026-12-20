@@ -160,7 +160,7 @@ button, input, select { font: inherit; color: inherit; }
 .stats-table td { text-align: right; padding: 12px 0 12px 8px; border-top: 1px solid var(--rule); }
 .stats-table th:first-child, .stats-table td:first-child { text-align: left; padding-left: 0; font-weight: 600; }
 .lvl-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
-@media (max-width: 479px) { .hide-phone { display: none; } .stat-row { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 479px) { .hide-phone { display: none; } .stat-row div { padding: var(--s2) 4px; } .stat-row strong { font-size: 20px; line-height: 24px; } .stat-row span { font-size: 11px; line-height: 14px; } .stats-table td { padding-top: 9px; padding-bottom: 9px; } }
 .swatch { display: inline-flex; border: 1px solid currentColor; border-radius: 3px; overflow: hidden; }
 .swatch i { width: 8px; height: 14px; }
 .logo-mark { width: 40px; height: 40px; display: inline-grid; grid-template-columns: repeat(3, 1fr); border: 3px solid var(--box); border-radius: 3px; margin-bottom: 8px; }
@@ -172,3 +172,73 @@ button, input, select { font: inherit; color: inherit; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; background: var(--paper); font: 600 12px/18px var(--font-sans); text-align: center; }
+
+/* Side panels: slide in from the right, swipe right to close. */
+.panel-scrim { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.35); animation: fadeIn var(--t-med) var(--ease-out); }
+.panel-scrim[data-leaving] { opacity: 0; transition: opacity 200ms; }
+.panel {
+  position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 92vw);
+  display: flex; flex-direction: column; background: var(--page); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.15);
+  animation: slideIn 240ms var(--ease-out); touch-action: pan-y; transition: transform 200ms var(--ease-out);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.panel[data-leaving] { transform: translateX(105%) !important; }
+.panel-head { display: flex; align-items: center; gap: var(--s2); height: 56px; padding: 0 var(--s2); border-bottom: 1px solid var(--rule); flex: none; }
+.panel-head h2 { font-size: 20px; }
+.panel-back { width: 44px; height: 44px; border: 0; background: transparent; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--ink); }
+.panel-back:active { background: var(--surface); }
+.panel-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--s4) var(--margin) var(--s6); display: flex; flex-direction: column; gap: var(--s5); }
+.panel-foot { flex: none; padding: var(--s3) var(--margin); border-top: 1px solid var(--rule); background: var(--page); }
+/* A grab hint on the panel's left edge. */
+.panel::before { content: ""; position: absolute; left: 6px; top: 50%; width: 4px; height: 40px; margin-top: -20px; border-radius: 2px; background: var(--rule); }
+@keyframes slideIn { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Phones: an app shell. Header and tabs stay put; each screen fits between them. */
+@media (max-width: 599px) {
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .app-main { position: fixed; top: 56px; bottom: calc(60px + env(safe-area-inset-bottom)); left: 0; right: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .app-main-full { top: 0; bottom: 0; }
+  .app-main .page { padding-bottom: var(--s4); min-height: 100%; }
+  /* A screen that fits exactly: its one list scrolls inside. */
+  .fit { height: 100%; min-height: 0 !important; overflow: hidden; }
+  .fit-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 calc(-1 * var(--margin)); padding: 0 var(--margin); }
+  .phone-hide { display: none !important; }
+}
+@media (min-width: 600px) { .phone-only { display: none !important; } }
+@media (max-width: 599px) { .app-main-notabs { bottom: 0; } }
+.help-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--rule); background: var(--paper); font-weight: 700; font-size: 15px; cursor: pointer; color: var(--ink-muted); transition: transform var(--t-fast), background-color var(--t-med); }
+.help-btn:active { transform: scale(0.9); }
+@media (hover: hover) { .help-btn:hover { background: var(--surface); color: var(--ink); } }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (max-width: 599px) {
+  .page { gap: var(--s4); padding-top: var(--s4); }
+  .tile { padding: var(--s4); gap: var(--s3); }
+  .requests-list > li:nth-child(n + 2) { display: none; }
+  .choice { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+  .choice:not([aria-pressed="true"]) .blurb { display: none; }
+}
+.summary-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 52px; padding: var(--s2) var(--s4); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); font: inherit; font-size: 14px; text-align: left; color: var(--ink); cursor: pointer; flex: none; }
+.summary-btn:active { background: var(--surface); }
+/* Short phones (under 700px tall): tighten so screens still fit. */
+@media (max-width: 599px) and (max-height: 700px) {
+  .page { gap: var(--s3); padding-top: var(--s3); }
+  .app-main .page { padding-bottom: var(--s2); }
+  .requests-list > li { padding-top: 6px; padding-bottom: 6px; }
+  .tile { padding: var(--s3); gap: var(--s2); }
+  .choice { min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+  .stat-row { margin: 0; }
+  h1 { font-size: 26px; }
+  .choice .blurb { display: none; }
+  .req-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .requests-list .btn { min-height: 40px; }
+  .stats-table td { padding-top: 6px; padding-bottom: 6px; }
+  .stats-table th { padding-top: 4px; padding-bottom: 4px; }
+}
+.summary-btn > :first-child { min-width: 0; }
+.summary-btn > :last-child { flex: none; white-space: nowrap; }
+@media (max-width: 599px) {
+  .fit > * { flex: none; }
+  .fit > .fit-grow { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .fit .sticky-action { position: static; padding: 0; background: none; }
+}

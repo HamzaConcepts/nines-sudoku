@@ -597,7 +597,7 @@ export default function MatchGame() {
       </header>
       {!connected && <div className={s.banner} role="status" style={{ marginBottom: 8 }}>Reconnecting…</div>}
       <div className={s.body}>
-        <div className={s.boardCol}>
+        <div className={isChaos ? `${s.boardCol} ${s.chaosBoard}` : s.boardCol}>
           <Board
             state={board}
             onSelect={select}

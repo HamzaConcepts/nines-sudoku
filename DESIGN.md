@@ -118,6 +118,16 @@ table above, or a new token added here first), every state (idle, available, act
 spent, disabled), its motion (from the Motion table) and its sound. If it is not in this
 file, add it here in the same pull request.
 
+## Phone layout (no page scrolling)
+
+On phones (under 600 px) Nines behaves like an app, not a web page.
+
+- The header and the bottom tabs stay fixed. Each screen fits between them; the page itself never scrolls.
+- A screen that holds a list (Friends, the friend picker on Invite) gives that one list its own scroll area, `.fit` on the page and `.fit-scroll` on the list.
+- Anything extra goes in a **Panel** (`src/components/Panel.tsx`): it slides in from the right and closes with a swipe right, a tap outside, Esc or the back arrow. Settings, Inbox and How to play are app-wide panels (`usePanel`); screens open their own for secondary content (match options on Invite, head to head on Profile).
+- On wider screens the same content shows inline; use `.phone-only` and `.phone-hide` to switch.
+- Game screens are full height already: board, then the race line, then tools and pad. New in-game info on phones goes in a Panel, never below the pad.
+
 ## Chaos
 
 Versus with cards. Built to the rules above; this section is its spec. Code:
@@ -146,7 +156,7 @@ spent (flies away), disabled (40% when you are frozen or done).
 | Ink | attack | Splat on the target's box with their last correct digit. 3 swipes wipe it | 12 s | splat / squeegee |
 | Frost | attack | Ice over their pad; each tap chips 0.5 s off | 6 s | freeze / chip / shatter |
 | Fog | attack | Hides their notes (digits stay) | 10 s | fog in / out |
-| Lantern | boost | Tap a digit: every cell where it can still go lights up | 8 s | strike |
+| Lantern | boost | Tap a digit: every cell in your box where it can still go lights up | 8 s | strike |
 | Spyglass | boost | Shows every rival's cells left; they see a glint and are told | 6 s | lens |
 | Mirror | defence | Bounces the next Ink or Frost back; also turns around one already in the air | 45 s | mirror up / ting |
 

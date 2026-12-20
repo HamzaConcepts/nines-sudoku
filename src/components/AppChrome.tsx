@@ -13,6 +13,11 @@ import s from "./Chrome.module.css";
 import { BellIcon, FriendsIcon, ProfileIcon, SettingsIcon, SoloIcon } from "./Icons";
 import { LEVELS } from "@/game/levels";
 import { modeName } from "@/game/modes";
+import { usePanel } from "@/lib/panel";
+import { Panel } from "./Panel";
+import { SettingsContent } from "./SettingsContent";
+import { InboxContent } from "./InboxContent";
+import { RulesContent } from "./RulesContent";
 
 const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
@@ -33,6 +38,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     await onlineChannel.current.track({ status });
   };
   const inGame = path.startsWith("/match/") || path.startsWith("/play");
+  const panel = usePanel();
+  // A new screen closes any open panel.
+  useEffect(() => { usePanel.getState().close(); }, [path]);
 
   // Theme and palette
   const palette = useSettings((x) => x.palette);
@@ -229,11 +237,11 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
             </nav>
             <div className={s.icons}>
               {session.profile && (
-                <Link href="/inbox" className={s.icon} aria-label={`Inbox${pending ? `, ${pending} waiting` : ""}`}>
+                <button type="button" className={s.icon} onClick={() => panel.show("inbox")} aria-label={`Inbox${pending ? `, ${pending} waiting` : ""}`}>
                   <BellIcon />{pending > 0 && <span className={s.dot}>{pending}</span>}
-                </Link>
+                </button>
               )}
-              <Link href="/settings" className={s.icon} aria-label="Settings"><SettingsIcon /></Link>
+              <button type="button" className={s.icon} onClick={() => panel.show("settings")} aria-label="Settings"><SettingsIcon /></button>
               {session.profile && (
                 <Link href="/profile" className={s.icon} aria-label="Profile">
                   <span className="badge" style={{ background: badgeColour(session.profile.badge_colour), width: 30, height: 30, fontSize: 13 }}>{session.profile.username[0]}</span>
@@ -243,7 +251,10 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           </div>
         </header>
       )}
-      {children}
+      <div className={`app-main ${hideChrome ? "app-main-full" : ""} ${!hideChrome && !tabs.length ? "app-main-notabs" : ""}`}>{children}</div>
+      {panel.open === "settings" && <Panel title="Settings" onClose={panel.close}><SettingsContent /></Panel>}
+      {panel.open === "inbox" && <Panel title="Inbox" onClose={panel.close}><InboxContent /></Panel>}
+      {panel.open === "rules" && <Panel title="How to play" onClose={panel.close}><RulesContent /></Panel>}
       {!hideChrome && tabs.length > 0 && (
         <nav className={s.tabs} aria-label="Main">
           {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.icon}<span>{t.label}</span></Link>)}

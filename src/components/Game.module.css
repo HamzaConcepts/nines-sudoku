@@ -93,6 +93,8 @@
 @media (min-width: 600px) and (max-width: 1023px) {
   .key { min-height: 56px; }
 }
+/* Chaos stacks a meter, a taller rival rail and the hand above the pad: give the board less height on phones. */
+.chaosBoard { width: min(100%, 560px, calc(100dvh - 400px)); }
 /* Phone landscape and desktop: board left, side panel right with a 3x3 pad. */
 @media (min-width: 1024px), (orientation: landscape) and (max-height: 600px) {
   .body { flex-direction: row; align-items: center; justify-content: center; gap: var(--s6); padding-bottom: 56px; }

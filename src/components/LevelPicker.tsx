@@ -12,7 +12,7 @@ export function LevelPicker({ value, onChange, label = "Difficulty" }: { value: 
           <span className="dot" style={{ background: `var(--lvl-${d})` }} aria-hidden />
           <span className="text">
             <span className="name">{LEVELS[d].name} <span className="hint">· {LEVELS[d].plain}</span></span>
-            <span className="hint" id={`lvl-${label}-${d}`}>{LEVELS[d].blurb}</span>
+            <span className="hint blurb" id={`lvl-${label}-${d}`}>{LEVELS[d].blurb}</span>
           </span>
           <span className="tick" aria-hidden />
         </button>

@@ -71,7 +71,7 @@ function LobbyView() {
   const closedText: Record<string, string> = { cancelled: "The request was cancelled.", expired: "The request expired.", declined: lobby.match_invitees.length > 1 ? "Nobody could play this time." : "Your friend can't play right now.", started: "Starting…" };
 
   return (
-    <main className="page" style={{ maxWidth: 480 }}>
+    <main className="page fit" style={{ maxWidth: 480 }}>
       <div className="stack" style={{ gap: 4 }}>
         <p className="overline">Lobby</p>
         <h1>{modeName(lobby)}</h1>
@@ -81,7 +81,7 @@ function LobbyView() {
         </p>
         {open && <p className="muted tabular" style={{ fontSize: 14 }}>Closes in {formatTime(left)}</p>}
       </div>
-      <ul className="list">
+      <div className="fit-grow"><ul className="list fit-scroll">
         <li>
           <Badge name={lobby.sender.username} colour={lobby.sender.badge_colour} />
           <strong style={{ flex: 1 }}>{lobby.sender.username}{mine ? " (you)" : ""}</strong>
@@ -96,7 +96,7 @@ function LobbyView() {
             </span>
           </li>
         ))}
-      </ul>
+      </ul></div>
       {!open && <p role="status">{closedText[lobby.status] ?? "This request has closed."}</p>}
       {err && <p className="error-text" role="alert">{err}</p>}
       {open && mine && (

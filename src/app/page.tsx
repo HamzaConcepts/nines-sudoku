@@ -9,6 +9,7 @@ import { newBoard } from "@/game/model";
 import { loadSolo, loadStats, SoloSave } from "@/game/solo";
 import { LevelPicker } from "@/components/LevelPicker";
 import { FriendsIcon, SoloIcon } from "@/components/Icons";
+import { usePanel } from "@/lib/panel";
 import { signInWithGoogle } from "@/lib/auth";
 import { useSession } from "@/lib/session";
 import { supabaseConfigured } from "@/lib/supabase/client";
@@ -71,7 +72,7 @@ function Home() {
           <div className="row" style={{ justifyContent: "center", gap: 8 }}>
             <Link className="btn btn-text" href={`/play?d=easy${resume ? "&resume=1" : ""}`}>Try a puzzle first</Link>
             <span className="muted" aria-hidden>·</span>
-            <Link className="btn btn-text" href="/rules">How to play</Link>
+            <button type="button" className="btn btn-text" onClick={() => usePanel.getState().show("rules")}>How to play</button>
           </div>
         </div>
       </main>
@@ -98,6 +99,7 @@ function Home() {
           <span className="tile-icon" aria-hidden><SoloIcon /></span>
           <h2 style={{ flex: 1 }}>Solo</h2>
           {streak > 1 && <span className="chip" title="Wins in a row at one level">Streak {streak}</span>}
+          <button type="button" className="help-btn" onClick={() => usePanel.getState().show("rules")} aria-label="How to play">?</button>
         </div>
         <LevelPicker value={level} onChange={pick} />
         {replace && resume && <p role="alert" style={{ fontSize: 14 }}>This replaces your unfinished {LEVEL[resume.difficulty]} game.</p>}
@@ -107,17 +109,15 @@ function Home() {
         <div className="row tile-head">
           <span className="tile-icon" aria-hidden><FriendsIcon /></span>
           <h2 style={{ flex: 1 }}>With friends</h2>
+          {profile && <Link className="btn" href="/invite">Choose friends</Link>}
         </div>
-        <p className="muted">Race on the same puzzle in Versus, or share one board in Co-op. Up to five players.</p>
-        {profile ? (
-          <Link className="btn btn-block" href="/invite">Choose friends</Link>
-        ) : supabaseConfigured ? (
+        <p className="muted phone-hide">Race on the same puzzle in Versus, or share one board in Co-op. Up to five players.</p>
+        {profile ? null : supabaseConfigured ? (
           <button className="btn btn-block" onClick={() => signInWithGoogle("/invite")}>Sign in to play with friends</button>
         ) : (
           <p className="muted" style={{ fontSize: 14 }}>Multiplayer needs Supabase. See the README to connect it.</p>
         )}
       </section>
-      <p style={{ textAlign: "center" }}><Link className="btn btn-text" href="/rules">How to play</Link></p>
     </main>
   );
 }
