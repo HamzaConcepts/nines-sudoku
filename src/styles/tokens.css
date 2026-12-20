@@ -53,8 +53,8 @@
   --badge-4: #9333EA;
   --badge-5: #A16207;
   --badge-6: #BE185D;
-  --chaos-boost: #B7791F;
-  --chaos-boost-soft: #FFE7A3;
+  --chaos-boost: #A87F00;
+  --chaos-boost-soft: #F5EED3;
   --chaos-ice: #E4F2FC;
   --chaos-ice-line: #9CC7E8;
   --chaos-ice-crack: #5E93BD;
@@ -95,8 +95,8 @@
   --badge-4: #7E3AF2;
   --badge-5: #A16207;
   --badge-6: #BE185D;
-  --chaos-boost: #B7791F;
-  --chaos-boost-soft: #FFE7A3;
+  --chaos-boost: #A87F00;
+  --chaos-boost-soft: #F5EED3;
   --chaos-ice: #E4F2FC;
   --chaos-ice-line: #9CC7E8;
   --chaos-ice-crack: #5E93BD;
@@ -138,13 +138,13 @@
     --badge-4: #C49BFF;
     --badge-5: #FACC15;
     --badge-6: #F472B6;
-    --chaos-boost: #F2B544;
-  --chaos-boost-soft: #5A4613;
-  --chaos-ice: #22344A;
-  --chaos-ice-line: #4D7598;
-  --chaos-ice-crack: #A7CFEE;
-  --chaos-ink: #D9D4E8;
-  color-scheme: dark;
+    --chaos-boost: #F5C542;
+    --chaos-boost-soft: #3B3415;
+    --chaos-ice: #22344A;
+    --chaos-ice-line: #4D7598;
+    --chaos-ice-crack: #A7CFEE;
+    --chaos-ink: #D9D4E8;
+    color-scheme: dark;
   }
   :root:not([data-theme="light"])[data-palette="classic"] {
     --page: #121212;
@@ -180,13 +180,13 @@
     --badge-4: #B794F6;
     --badge-5: #FACC15;
     --badge-6: #F472B6;
-    --chaos-boost: #F2B544;
-  --chaos-boost-soft: #5A4613;
-  --chaos-ice: #22344A;
-  --chaos-ice-line: #4D7598;
-  --chaos-ice-crack: #A7CFEE;
-  --chaos-ink: #D9D4E8;
-  color-scheme: dark;
+    --chaos-boost: #F5C542;
+    --chaos-boost-soft: #3B3415;
+    --chaos-ice: #22344A;
+    --chaos-ice-line: #4D7598;
+    --chaos-ice-crack: #A7CFEE;
+    --chaos-ink: #D9D4E8;
+    color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
@@ -223,8 +223,8 @@
   --badge-4: #C49BFF;
   --badge-5: #FACC15;
   --badge-6: #F472B6;
-  --chaos-boost: #F2B544;
-  --chaos-boost-soft: #5A4613;
+  --chaos-boost: #F5C542;
+  --chaos-boost-soft: #3B3415;
   --chaos-ice: #22344A;
   --chaos-ice-line: #4D7598;
   --chaos-ice-crack: #A7CFEE;
@@ -265,8 +265,8 @@
   --badge-4: #B794F6;
   --badge-5: #FACC15;
   --badge-6: #F472B6;
-  --chaos-boost: #F2B544;
-  --chaos-boost-soft: #5A4613;
+  --chaos-boost: #F5C542;
+  --chaos-boost-soft: #3B3415;
   --chaos-ice: #22344A;
   --chaos-ice-line: #4D7598;
   --chaos-ice-crack: #A7CFEE;

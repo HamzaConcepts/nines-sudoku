@@ -48,7 +48,7 @@ export function token(svg: string, family: string, size = 36): HTMLElement {
   const el = document.createElement("div");
   el.innerHTML = svg;
   Object.assign(el.style, {
-    width: `${size}px`, height: `${size}px`, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff",
+    width: `${size}px`, height: `${size}px`, borderRadius: "50%", display: "grid", placeItems: "center", color: "var(--paper)",
     background: `var(--chaos-${family})`, border: "2px solid var(--paper)", boxSizing: "border-box",
   });
   const s = el.querySelector("svg");

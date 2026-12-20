@@ -38,7 +38,7 @@ first.
 | `--badge-*` | Player badges only (letters are `--badge-ink`) | |
 | `--track` | Empty part of a progress bar | |
 | `--chaos-attack` (= `--error`) | Chaos attack cards (Ink, Frost, Fog), aim ring, incoming warning | Anything outside Chaos |
-| `--chaos-boost` / `--chaos-boost-soft` | Chaos boost cards (Lantern, Spyglass), lit cells, gold charge segments | Selection (that is `--selected`) |
+| `--chaos-boost` / `--chaos-boost-soft` | Chaos boost cards (Lantern, Spyglass), lit cells (ring, pale fill), gold charge segments. Gold, kept clearly apart from `--p2`…`--p5` | Selection (that is `--selected`); never a filled yellow cell |
 | `--chaos-defence` (= `--ink-muted`) | Chaos Mirror card and the shield on an avatar | |
 | `--chaos-ice` / `-line` / `-crack` | Frost on the number pad, its cracks and shards | |
 | `--chaos-ink` | The Ink splat: near-black on light, pale on dark, so it always hides the digits | |
@@ -75,7 +75,8 @@ One primary (filled `--brand`) button per screen. Everything else is outlined or
 - **Badge** `Badge`: a player's initial on their badge colour, letters in `--badge-ink`.
 - **Toast**: ink background, below the header, one action at most plus a close.
 - **Player strip**: one row per player. 1-3 players: name row + bar. 4-5 players, or 3+ on a
-  phone with Interactive or Chaos: compact single-line rows.
+  phone with Interactive or Chaos: compact single-line rows. Chaos: the rival rail replaces it
+  (see Chaos).
 - **Icons**: 24 px, 1.5 px stroke, round caps (`src/components/Icons.tsx`). Draw a new icon in
   the same style; never use emoji as an icon (emoji are fine as reactions, which are messages).
 
