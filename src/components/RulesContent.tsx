@@ -81,7 +81,7 @@ export function RulesContent() {
           <li><strong>Win</strong> by filling your board correctly first.</li>
           <li>You're <strong>out</strong> when you reach your strike limit, when you resign, or when you leave. With three or more players the rest race on, and you can watch. When only one player is left in, they win.</li>
           <li>Resigning always counts as a loss. If leaving in the first 30 seconds leaves only one player in, the match is voided and doesn't count.</li>
-          <li>If you lose your connection, you have 90 seconds to come back before it counts as leaving.</li>
+          <li>Nobody is ever taken out for being away or losing their connection. Close the app and come back whenever; you're still in.</li>
           <li>There's no pausing in versus.</li>
           <li>Matches stop at 60 minutes. Then, of the players still in, whoever has the most correct cells wins. If that's tied, fewer strikes wins. If that's tied too, it's a draw between them.</li>
           <li>After a loss you can <strong>Finish anyway</strong> to complete the board for practice. It doesn't change the result.</li>
@@ -126,7 +126,7 @@ export function RulesContent() {
           <li><strong>Win</strong> together by filling the board correctly.</li>
           <li><strong>Lose</strong> together when the team runs out of strikes, or when the optional time limit (10, 20 or 30 minutes) runs out.</li>
           <li>Each player can pause for everyone up to 3 times. A pause ends after 2 minutes on its own.</li>
-          <li>If you drop off for more than 90 seconds, the others carry on. Come back while the game is still on and you rejoin. If everyone is gone for 10 minutes, the game ends.</li>
+          <li>Nobody is ever taken out for being away or losing their connection. The others carry on, and you pick up where you left off when you come back.</li>
           <li>Leaving on purpose takes you out for the rest of the game.</li>
         </ul>
       </section>
@@ -136,7 +136,7 @@ export function RulesContent() {
         <ul>
           <li>You can only invite friends. Add them by username on the Friends tab.</li>
           <li>A match request stays open for 10 minutes. If the host leaves the lobby, the request is cancelled.</li>
-          <li>You can't start or join a new match while you're still playing one.</li>
+          <li>You can't start or join a new match while you have another one open. A match you walked away from doesn't count; it stays open for you to go back to.</li>
         </ul>
       </section>
 

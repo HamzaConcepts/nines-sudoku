@@ -211,7 +211,7 @@ select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 select public.heartbeat((select v from t_ids where k = 'v'));
 do $$ begin assert jsonb_array_length(public.match_state((select v from t_ids where k = 'v'))->'players') = 2; end $$;
 
--- A dropped co-op player comes back with a heartbeat.
+-- A co-op player who goes quiet is never taken out of the game.
 reset role;
 select public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'coop', 'easy', 3) from (select pg_temp.as_user('11111111-1111-1111-1111-111111111111')) x;
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
@@ -221,7 +221,7 @@ update public.matches set starts_at = now() - interval '5 minutes' where id = (s
 update public.match_players set last_seen = now() - interval '2 minutes' where match_id = (select v from t_ids where k = 'd') and user_id = '22222222-2222-2222-2222-222222222222';
 select private.sweep_matches();
 do $$ begin
-  assert (select outcome from public.match_players where match_id = (select v from t_ids where k = 'd') and user_id = '22222222-2222-2222-2222-222222222222') = 'dropped';
+  assert (select outcome from public.match_players where match_id = (select v from t_ids where k = 'd') and user_id = '22222222-2222-2222-2222-222222222222') is null, 'no auto-kick in co-op';
   assert (select status from public.matches where id = (select v from t_ids where k = 'd')) = 'playing', 'host still playing';
 end $$;
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
@@ -230,6 +230,16 @@ reset role;
 do $$ begin
   assert (select outcome from public.match_players where match_id = (select v from t_ids where k = 'd') and user_id = '22222222-2222-2222-2222-222222222222') is null, 'back in';
 end $$;
+-- Everyone away for a long time: the co-op game still stays open.
+update public.match_players set last_seen = now() - interval '1 hour' where match_id = (select v from t_ids where k = 'd');
+select private.sweep_matches();
+do $$ begin
+  assert (select status from public.matches where id = (select v from t_ids where k = 'd')) = 'playing', 'no auto-end when everyone is away';
+  assert (select count(*) from public.match_players where match_id = (select v from t_ids where k = 'd') and outcome is not null) = 0;
+end $$;
+-- Busy check ignores a match you are not on any more (closed the tab).
+do $$ begin assert not private.in_live_match('11111111-1111-1111-1111-111111111111'), 'away from the match: not busy'; end $$;
+update public.match_players set last_seen = now() where match_id = (select v from t_ids where k = 'd');
 
 -- Busy check: no new request while still playing ('d' is a live co-op match for 1 and 2).
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
@@ -357,10 +367,18 @@ select pg_temp.as_user('44444444-4444-4444-4444-444444444444');
 select public.resign_match((select v from t_ids where k = 'g'));
 reset role;
 do $$ begin assert (select status from public.matches where id = (select v from t_ids where k = 'g')) = 'playing', 'two still in'; end $$;
--- yusuf goes quiet and is swept: hamza is the last one in and wins.
+-- yusuf goes quiet: the sweep leaves him in.
 update public.match_players set last_seen = now() - interval '2 minutes'
   where match_id = (select v from t_ids where k = 'g') and user_id = '55555555-5555-5555-5555-555555555555';
 select private.sweep_matches();
+do $$ begin
+  assert (select outcome from public.match_players where match_id = (select v from t_ids where k = 'g') and user_id = '55555555-5555-5555-5555-555555555555') is null, 'no auto-kick in versus';
+  assert (select status from public.matches where id = (select v from t_ids where k = 'g')) = 'playing';
+end $$;
+-- yusuf leaves: hamza is the last one in and wins.
+select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
+select public.forfeit_match((select v from t_ids where k = 'g'));
+reset role;
 do $$ declare m public.matches := (select m from public.matches m where id = (select v from t_ids where k = 'g')); begin
   assert m.status = 'finished' and m.result = 'win', m.result;
   assert m.winner_id = '11111111-1111-1111-1111-111111111111', 'last one in wins';
