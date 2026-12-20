@@ -112,3 +112,25 @@
   animation: pop 2.8s ease-out forwards;
 }
 @keyframes pop { 0% { transform: scale(0.3); opacity: 0; } 10% { transform: scale(1.25); opacity: 1; } 20% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+
+/* Interactive versus: an opponent's latest cue, in place of their progress bar. */
+.cue { grid-column: 1 / -1; font-size: 12px; margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playerCompact .cue { grid-column: 3; grid-row: 1; margin-top: 0; }
+.flame { margin-left: 4px; }
+.stretch {
+  margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
+  background: var(--error); color: #fff; vertical-align: 1px;
+}
+.held { margin-left: 6px; font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+/* Chaos power-ups. */
+.powerups { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.powerBtn {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 var(--s3);
+  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); color: var(--ink);
+  font: inherit; font-size: 14px; cursor: pointer;
+}
+.powerBtn span { font-size: 13px; color: var(--ink-muted); }
+.powerBtn:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); }
+.powerBtn:disabled { opacity: 0.5; cursor: default; }
+.powerHint { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--ink-muted); text-align: center; }
+.fogBanner { background: var(--peer); }

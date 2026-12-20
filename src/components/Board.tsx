@@ -21,6 +21,10 @@ export interface BoardProps {
   hintCells?: Set<number>;
   cover?: ReactNode;
   largeDigits?: boolean;
+  /** Interactive versus: a faint tint on the box (0-8) each opponent is working in. */
+  ghosts?: { box: number; colour: string }[];
+  /** Chaos: an opponent's fog blurs your notes. */
+  fogNotes?: boolean;
 }
 
 function describe(state: BoardState, c: number): string {
@@ -39,9 +43,11 @@ export const Board = memo(function Board(p: BoardProps) {
   // A filled selected cell names the digit; otherwise the last digit pressed does.
   const focus = p.highlightSame === false ? 0 : (sel !== null && state.values[sel]) || p.activeDigit || 0;
   const cursorAt = new Map((p.cursors ?? []).map((x) => [x.cell, x]));
+  const ghostAt = new Map<number, string>();
+  for (const g of p.ghosts ?? []) if (!ghostAt.has(g.box)) ghostAt.set(g.box, g.colour);
 
   return (
-    <div className={s.wrap} style={{ ["--digit-scale" as string]: p.largeDigits ? 0.68 : 0.58 }}>
+    <div className={`${s.wrap} ${p.fogNotes ? s.fog : ""}`} style={{ ["--digit-scale" as string]: p.largeDigits ? 0.68 : 0.58 }}>
       <div className={s.board} role="grid" aria-label="Sudoku board" aria-rowcount={9} aria-colcount={9}>
         {Array.from({ length: 9 }, (_, r) => (
           <div role="row" key={r} style={{ display: "contents" }}>
@@ -65,6 +71,11 @@ export const Board = memo(function Board(p: BoardProps) {
               if (p.hintCells?.has(c)) cls.push(s.hint);
               const colour = !state.givens[c] && v && state.check[c] !== "wrong" ? p.colourOf?.(state.owner[c]) : undefined;
               const cur = cursorAt.get(c);
+              const ghost = ghostAt.get(boxOf(c));
+              if (ghost) cls.push(s.ghost);
+              const style: Record<string, string> = {};
+              if (colour) style.color = colour;
+              if (ghost) style["--ghost"] = ghost;
               return (
                 <button
                   key={c}
@@ -74,7 +85,7 @@ export const Board = memo(function Board(p: BoardProps) {
                   aria-selected={c === sel}
                   aria-label={describe(state, c)}
                   className={cls.join(" ")}
-                  style={colour ? { color: colour } : undefined}
+                  style={colour || ghost ? style : undefined}
                   onPointerDown={(e) => { e.preventDefault(); p.onSelect(c); }}
                   onClick={() => p.onSelect(c)}
                   data-cell={c}

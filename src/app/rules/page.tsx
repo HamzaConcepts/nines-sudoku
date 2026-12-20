@@ -87,6 +87,27 @@ export default function RulesPage() {
       </section>
 
       <section className="stack">
+        <h2>Interactive versus</h2>
+        <p>Tick <strong>Interactive</strong> when you send a versus request. You still never see anyone's digits, and you no longer see their exact progress bar. Instead you get hints:</p>
+        <ul>
+          <li><strong>Milestones.</strong> A ping when someone finishes a row, column or box on their board.</li>
+          <li><strong>Heat glow.</strong> A faint glow, in their colour, on the 3×3 box someone is working in. It fades 10 seconds after their last move.</li>
+          <li><strong>Momentum.</strong> A flame next to anyone who has placed 3 or more correct digits in a row, each within 12 seconds of the last. A mistake or a pause puts it out.</li>
+          <li><strong>Final stretch.</strong> Everyone is alerted once when a player still in the race is down to fewer than 10 cells.</li>
+        </ul>
+      </section>
+
+      <section className="stack">
+        <h2>Chaos (2 to 5 players)</h2>
+        <ul>
+          <li>A versus race with every Interactive hint, plus power-ups. All the versus rules above apply.</li>
+          <li>Each time you finish a 3×3 box you earn a random power-up. You can hold up to 3, and everyone sees how many you hold.</li>
+          <li><strong>Fog</strong> blurs the notes of everyone else still racing for 10 seconds.</li>
+          <li><strong>Peek</strong> shows you exactly how many cells each player has filled, for 6 seconds. The others are told you peeked.</li>
+        </ul>
+      </section>
+
+      <section className="stack">
         <h2>Co-op (2 to 5 players)</h2>
         <ul>
           <li>Everyone works on one shared board. Each player's digits appear in their own colour, and you can see where the others are looking.</li>
