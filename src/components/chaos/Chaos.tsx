@@ -28,8 +28,10 @@ export function RivalRail(p: {
     const mirror = !p.finished && Boolean(info?.mirror_until && chaos.local(info.mirror_until) > now);
     const fading = mirror && chaos.local(info!.mirror_until) - now < 5000;
     const hit = you ? null : chaos.active(pl.user_id, null, now);
-    const spyLeft = you ? (chaos.spied && chaos.spied.until > now ? chaos.spied.left : null)
-      : chaos.spy && chaos.spy.until > now ? chaos.spy.left[pl.user_id] ?? null : null;
+    // Spyglass numbers are for the player who used it only; rivals just see the glint.
+    // The count stays live for the 6 s, so it matches the ring as rivals keep playing.
+    const spied = !you && chaos.spy && chaos.spy.until > now && pl.user_id in chaos.spy.left;
+    const spyLeft = spied ? Math.max(0, p.total - pl.correct_cells) : null;
     // Rings are rounded to a tenth: you can tell who leads, not by exactly how much.
     const exact = pl.correct_cells / Math.max(1, p.total);
     const shown = you || spyLeft !== null ? exact : Math.round(exact * 10) / 10;
