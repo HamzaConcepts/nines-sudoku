@@ -149,6 +149,8 @@ server said.
 
 **Layout.** The rival rail replaces the player strip: one avatar per rival (badge colour,
 progress ring in their `--pN`, strikes as small squares, card count as small brand tabs).
+Under the rail: your own progress bar in your seat colour, with exact cells filled and left
+(rivals' rings stay rounded to a tenth).
 Under the board: the charge meter. Beside the tools: your hand of 2 cards.
 
 **Charge meter.** 9 segments in a row, `--track` when empty, `--brand` when filled, the
