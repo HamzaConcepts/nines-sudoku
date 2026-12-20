@@ -6,14 +6,14 @@ import { useSession } from "@/lib/session";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { Badge } from "./Badge";
 import { LEVELS } from "@/game/levels";
+import { modeName } from "@/game/modes";
 
 export interface IncomingMatch {
-  id: string; mode: string; difficulty: string; expires_at: string; status: string; created_at: string;
+  id: string; mode: string; interactive?: boolean; chaos?: boolean; difficulty: string; expires_at: string; status: string; created_at: string;
   from: { username: string; badge_colour: number };
   response: string;
 }
 
-const MODE: Record<string, string> = { versus: "Versus", coop: "Co-op" };
 const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
 /** Match requests sent to me, newest first. `all` includes closed ones from the last 24 hours. */
@@ -26,7 +26,7 @@ export function useIncomingMatches(all = false) {
     (async () => {
       const { data } = await supabaseBrowser()
         .from("match_invitees")
-        .select("response, match_requests!inner(id, mode, difficulty, expires_at, status, created_at, profiles!match_requests_from_id_fkey(username, badge_colour))")
+        .select("response, match_requests!inner(id, mode, interactive, chaos, difficulty, expires_at, status, created_at, profiles!match_requests_from_id_fkey(username, badge_colour))")
         .eq("user_id", profile.id)
         .gte("match_requests.created_at", since);
       const rows = (data ?? []).map((r) => {
@@ -54,7 +54,7 @@ export function MatchRequestRow({ r }: { r: IncomingMatch }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <strong>{r.from.username}</strong>
         <p className="muted" style={{ fontSize: 14 }}>
-          {MODE[r.mode]}, {LEVEL[r.difficulty]} · {live ? (r.response === "joined" ? "You joined" : "Waiting for you") : r.status === "started" ? "Played" : "Missed"}
+          {modeName(r)}, {LEVEL[r.difficulty]} · {live ? (r.response === "joined" ? "You joined" : "Waiting for you") : r.status === "started" ? "Played" : "Missed"}
         </p>
         {err && <p className="error-text">{err}</p>}
       </div>

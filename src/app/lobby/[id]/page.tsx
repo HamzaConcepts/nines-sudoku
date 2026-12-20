@@ -8,14 +8,14 @@ import { errorText } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { fire, supabaseBrowser } from "@/lib/supabase/client";
 import { LEVELS } from "@/game/levels";
+import { modeName } from "@/game/modes";
 
 interface Lobby {
-  id: string; mode: string; difficulty: string; mistake_limit: number; time_limit_min: number | null;
+  id: string; mode: string; interactive: boolean; chaos: boolean; difficulty: string; mistake_limit: number; time_limit_min: number | null;
   status: string; match_id: string | null; expires_at: string; from_id: string;
   sender: { username: string; badge_colour: number };
   match_invitees: { user_id: string; response: string; profiles: { username: string; badge_colour: number } }[];
 }
-const MODE: Record<string, string> = { versus: "Versus", coop: "Co-op" };
 const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 const RESPONSE: Record<string, string> = { waiting: "Waiting", joined: "Joined", declined: "Declined" };
 
@@ -31,7 +31,7 @@ function LobbyView() {
 
   const load = useCallback(async () => {
     const { data } = await sb.from("match_requests")
-      .select("id, mode, difficulty, mistake_limit, time_limit_min, status, match_id, expires_at, from_id, sender:profiles!match_requests_from_id_fkey(username, badge_colour), match_invitees(user_id, response, profiles(username, badge_colour))")
+      .select("id, mode, interactive, chaos, difficulty, mistake_limit, time_limit_min, status, match_id, expires_at, from_id, sender:profiles!match_requests_from_id_fkey(username, badge_colour), match_invitees(user_id, response, profiles(username, badge_colour))")
       .eq("id", id).maybeSingle();
     setLobby((data as unknown as Lobby) ?? "gone");
   }, [id, sb]);
@@ -74,7 +74,7 @@ function LobbyView() {
     <main className="page" style={{ maxWidth: 480 }}>
       <div className="stack" style={{ gap: 4 }}>
         <p className="overline">Lobby</p>
-        <h1>{MODE[lobby.mode]}, {LEVEL[lobby.difficulty]}</h1>
+        <h1>{modeName(lobby)}, {LEVEL[lobby.difficulty]}</h1>
         <p className="muted">
           {lobby.mistake_limit} {lobby.mistake_limit === 1 ? "mistake" : "mistakes"} {lobby.mode === "coop" ? "for the team" : "each"}
           {lobby.time_limit_min ? ` · ${lobby.time_limit_min} min limit` : ""}

@@ -12,8 +12,8 @@ import { sfx } from "@/game/sound";
 import s from "./Chrome.module.css";
 import { BellIcon, SettingsIcon } from "./Icons";
 import { LEVELS } from "@/game/levels";
+import { modeName } from "@/game/modes";
 
-const MODE = { versus: "Versus", coop: "Co-op" } as Record<string, string>;
 const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
@@ -100,10 +100,10 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     };
 
     const matchToast = async (rid: string) => {
-      const { data } = await sb.from("match_requests").select("id, mode, difficulty, status, expires_at, profiles!match_requests_from_id_fkey(username)").eq("id", rid).maybeSingle();
+      const { data } = await sb.from("match_requests").select("id, mode, interactive, chaos, difficulty, status, expires_at, profiles!match_requests_from_id_fkey(username)").eq("id", rid).maybeSingle();
       if (!data || data.status !== "open" || new Date(data.expires_at) < new Date()) return;
       const from = (data as unknown as { profiles?: { username: string } }).profiles?.username ?? "A friend";
-      notify({ id: `mr-${rid}`, text: `${from} wants to play ${MODE[data.mode] ?? ""}, ${LEVEL[data.difficulty] ?? ""}`, action: { label: "Join", href: `/lobby/${rid}` }, requestId: rid });
+      notify({ id: `mr-${rid}`, text: `${from} wants to play ${modeName(data)}, ${LEVEL[data.difficulty] ?? ""}`, action: { label: "Join", href: `/lobby/${rid}` }, requestId: rid });
     };
 
     const friendToast = async (requestId: string) => {

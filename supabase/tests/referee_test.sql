@@ -413,3 +413,85 @@ do $$ begin
   assert (select count(*) from public.match_players where match_id = (select v from t_ids where k = 'w')) = 5, 'five on one board';
   assert (select mode from public.matches where id = (select v from t_ids where k = 'w')) = 'coop';
 end $$;
+
+-- Interactive and Chaos versus.
+reset role;
+update public.matches set status = 'finished' where status = 'playing';
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+-- Chaos is versus only and always has the cues; co-op ignores both settings.
+insert into t_ids select 'xq', public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'coop', 'easy', 3, null, true, true);
+do $$ begin assert (select not interactive and not chaos from public.match_requests where id = (select v from t_ids where k = 'xq')), 'co-op has no cues'; end $$;
+insert into t_ids select 'x', public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'easy', 3, null, false, true);
+do $$ begin assert (select interactive and chaos from public.match_requests where id = (select v from t_ids where k = 'x')), 'chaos implies interactive'; end $$;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+insert into t_ids select 'xm', public.respond_match_request((select v from t_ids where k = 'x'), true);
+reset role;
+update public.matches set starts_at = now() - interval '1 minute' where id = (select v from t_ids where k = 'xm');
+drop table t_sol; create temp table t_sol as select match_id, solution from private.match_solutions;
+grant select on t_sol to authenticated;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+do $$
+declare mid uuid := (select v from t_ids where k = 'xm'); g text; s text; c int; seq int := 0; r jsonb;
+begin
+  select givens into g from public.matches where id = mid;
+  select solution into s from t_sol where match_id = mid;
+  assert public.match_state(mid)->'match'->>'chaos' = 'true';
+  -- Fill box 1 (top left) with the right digits.
+  for c in 0..80 loop
+    if substr(g, c + 1, 1) = '0' and c / 27 = 0 and c % 9 < 3 then
+      seq := seq + 1;
+      r := public.submit_move(mid, seq, c, substr(s, c + 1, 1)::int);
+    end if;
+  end loop;
+  assert r->'units' @> '[{"kind": "box", "n": 1}]', 'box 1 milestone: ' || r::text;
+  assert r->>'earned' in ('fog', 'peek'), 'finished box earns a power-up';
+  assert jsonb_array_length(r->'powerups') = 1;
+  reset role;
+  assert exists (select 1 from realtime.messages where topic = 'match:' || mid and event = 'milestone'), 'milestone sent';
+  assert exists (select 1 from realtime.messages where topic = 'match:' || mid and event = 'powerup_earned'), 'power-up announced';
+  assert (select payload ? 'box' and (payload->>'streak')::int = seq from realtime.messages where topic = 'match:' || mid and event = 'progress' order by id desc limit 1),
+    'progress has box and streak';
+  -- Spend it. The opponent only sees how many you hold.
+  perform pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+  r := public.use_powerup(mid, (select powerups[1] from public.match_players where match_id = mid and user_id = auth.uid()));
+  assert jsonb_array_length(r->'powerups') = 0;
+  assert r->>'kind' = 'fog' or jsonb_array_length(r->'peek') = 1, 'peek shows the opponent';
+  perform pg_temp.expect_error(format('select public.use_powerup(%L, %L)', mid, 'fog'), 'no_powerup');
+  -- A wrong move ends the streak.
+  for c in 0..80 loop
+    if substr(g, c + 1, 1) = '0' and not (c / 27 = 0 and c % 9 < 3) then
+      seq := seq + 1;
+      perform public.submit_move(mid, seq, c, 1 + substr(s, c + 1, 1)::int % 9);
+      exit;
+    end if;
+  end loop;
+  assert (select streak from public.match_players where match_id = mid and user_id = auth.uid()) = 0, 'wrong move ends streak';
+end $$;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+do $$ begin
+  assert (select jsonb_array_length(p->'powerups') from jsonb_array_elements(public.match_state((select v from t_ids where k = 'xm'))->'players') p
+          where p->>'user_id' = '22222222-2222-2222-2222-222222222222') = 0, 'opponent power-ups stay hidden';
+end $$;
+select public.resign_match((select v from t_ids where k = 'xm'));
+insert into t_ids select 'xr', public.rematch((select v from t_ids where k = 'xm'));
+do $$ begin assert (select chaos from public.match_requests where id = (select v from t_ids where k = 'xr')), 'rematch keeps chaos'; end $$;
+-- Plain versus sends no cues.
+insert into t_ids select 'y', public.create_match_request(array['22222222-2222-2222-2222-222222222222']::uuid[], 'versus', 'easy', 3);
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+insert into t_ids select 'ym', public.respond_match_request((select v from t_ids where k = 'y'), true);
+reset role;
+update public.matches set starts_at = now() - interval '1 minute' where id = (select v from t_ids where k = 'ym');
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select pg_temp.expect_error(format('select public.use_powerup(%L, %L)', (select v from t_ids where k = 'ym'), 'fog'), 'not_chaos');
+do $$
+declare mid uuid := (select v from t_ids where k = 'ym'); g text; s text; c int;
+begin
+  reset role;
+  select givens into g from public.matches where id = mid;
+  select solution into s from private.match_solutions where match_id = mid;
+  perform pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+  c := position('0' in g) - 1;
+  perform public.submit_move(mid, 1, c, substr(s, c + 1, 1)::int);
+  reset role;
+  assert not (select payload ? 'box' from realtime.messages where topic = 'match:' || mid and event = 'progress' order by id desc limit 1), 'no box in plain versus';
+end $$;
