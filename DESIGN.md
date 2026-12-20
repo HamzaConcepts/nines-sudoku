@@ -29,7 +29,7 @@ first.
 | `--brand` | The one action colour: primary buttons, selected segments, active tab, links that act | Decoration, headings, player identity |
 | `--selected` (Nines yellow) | The selected cell | Anything else |
 | `--peer` | Row, column and box of the selected cell | |
-| `--same-digit` | Cells and notes with the active digit | |
+| `--same-digit` | Cells and notes with the active digit. Inside the selected cell's row, column and box the fill stays `--peer` and the digit sits on a small `--same-digit` tile instead | |
 | `--you` | Your digits, your progress bar | |
 | `--p2`…`--p5` | Other players: their digits in co-op, their bars, cursors, glows | Buttons, levels |
 | `--error` | Mistakes, strikes, destructive actions, conflict marks | Notification counts |
@@ -81,6 +81,8 @@ animate it beyond the welcome pop.
 - **Segmented control** `.seg`: up to 4 options in one row. 5+ options: use `.choice-list`
   (one row per option with a title and a hint) instead of wrapping.
 - **Switch** `.switch`: on/off settings. Checkboxes only for picking items from a list.
+- **Toggle tool** (Notes): a push button. Off: raised on its 2 px lip with a hollow lamp. On:
+  pressed in, `--brand-soft` fill, `--brand` border and text, lamp filled. `aria-pressed` carries the state.
 - **Chip** `.chip`: status words. `.chip-online` green is for presence only.
 - **Badge** `Badge`: a player's initial on their badge colour, letters in `--badge-ink`.
 - **Toast**: ink background, below the header, one action at most plus a close.

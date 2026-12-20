@@ -48,6 +48,12 @@
 .peer { background: var(--peer); }
 .same { background: var(--same-digit); }
 .selected { background: var(--selected); }
+/* The active digit inside the highlighted row, column or box: the fill stays even and the
+   digit itself sits on a small same-digit tile, so the box never looks patchy. */
+.samePeer .digit {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 78%; height: 78%; border-radius: 4px; background: var(--same-digit); font-weight: 700;
+}
 .given { color: var(--ink); font-weight: 500; }
 .wrong { color: var(--error); }
 .wrong::after {

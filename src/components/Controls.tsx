@@ -45,8 +45,10 @@ export function ToolBar(p: ToolBarProps) {
     <div className={s.tools} style={{ ["--tool-count" as string]: tools }} role="toolbar" aria-label="Tools">
       <button type="button" className={s.tool} onClick={p.onUndo}><UndoIcon />Undo</button>
       <button type="button" className={s.tool} onClick={p.onErase}><EraseIcon />Erase</button>
-      <button type="button" className={`${s.tool} ${p.notesMode ? s.toolOn : ""}`} aria-pressed={p.notesMode} onClick={p.onNotes}>
-        <NotesIcon />Notes
+      <button type="button" className={`${s.tool} ${s.toolToggle} ${p.notesMode ? s.toolOn : ""}`} aria-pressed={p.notesMode} onClick={p.onNotes}
+        title={p.notesMode ? "Notes on: digits go in as notes" : "Notes off: digits go in as answers"}>
+        <NotesIcon />
+        <span className={s.toolLabel}><span className={s.toolLamp} aria-hidden />Notes</span>
       </button>
       {p.onAutoNotes && <button type="button" className={s.tool} onClick={p.onAutoNotes} title="Fill every empty cell with its possible digits"><GridIcon />Fill notes</button>}
       {p.onHint && <button type="button" className={s.tool} onClick={p.onHint} disabled={p.hintDisabled}><HintIcon />Hint</button>}
