@@ -28,8 +28,10 @@ export function RivalRail(p: {
     const mirror = !p.finished && Boolean(info?.mirror_until && chaos.local(info.mirror_until) > now);
     const fading = mirror && chaos.local(info!.mirror_until) - now < 5000;
     const hit = you ? null : chaos.active(pl.user_id, null, now);
-    const spyLeft = you ? (chaos.spied && chaos.spied.until > now ? chaos.spied.left : null)
-      : chaos.spy && chaos.spy.until > now ? chaos.spy.left[pl.user_id] ?? null : null;
+    // Spyglass numbers are for the player who used it only; rivals just see the glint.
+    // The count stays live for the 6 s, so it matches the ring as rivals keep playing.
+    const spied = !you && chaos.spy && chaos.spy.until > now && pl.user_id in chaos.spy.left;
+    const spyLeft = spied ? Math.max(0, p.total - pl.correct_cells) : null;
     // Rings are rounded to a tenth: you can tell who leads, not by exactly how much.
     const exact = pl.correct_cells / Math.max(1, p.total);
     const shown = you || spyLeft !== null ? exact : Math.round(exact * 10) / 10;
@@ -227,10 +229,15 @@ function Draw({ offer, onPick, busy }: { offer: Card[]; onPick: (i: number, el: 
 }
 
 /** Frost over the number pad. Tap to chip it; it shatters when it ends. */
+/** How long the pad ignores taps after the ice shatters. */
+const GUARD_MS = 500;
+
 export function FrostLayer({ chaos, me, now }: { chaos: ChaosApi; me: string; now: number }) {
   const frost = chaos.active(me, "frost", now);
   const [cracks, setCracks] = useState<string[]>([]);
   const [shards, setShards] = useState<number | null>(null);
+  // Hamza asked for this: a quick last tap on the ice must not land on a pad key once it shatters.
+  const [guard, setGuard] = useState(false);
   const was = useRef<number | null>(null);
   const edge = useRef<string>("");
   if (frost && !edge.current) {
@@ -249,14 +256,18 @@ export function FrostLayer({ chaos, me, now }: { chaos: ChaosApi; me: string; no
       was.current = null; edge.current = ""; setCracks([]);
       chaosSfx.shatter();
       setShards(Date.now());
+      setGuard(true);
+      const g = setTimeout(() => setGuard(false), GUARD_MS);
       const t = setTimeout(() => setShards(null), 800);
-      return () => clearTimeout(t);
+      return () => { clearTimeout(g); clearTimeout(t); };
     }
   }, [frost]);
-  if (!frost && shards === null) return null;
+  // The frame between the ice going and the shards appearing is guarded too.
+  const breaking = !frost && was.current !== null;
+  if (!frost && shards === null && !breaking) return null;
   if (!frost) {
     return (
-      <div className={c.shards} aria-hidden>
+      <div className={guard || breaking ? `${c.shards} ${c.guard}` : c.shards} aria-hidden>
         {Array.from({ length: 12 }, (_, i) => (
           <span key={i} className={c.shard} style={{ left: `${(i * 37) % 92}%`, top: `${(i * 53) % 70}%`, ["--dx" as string]: `${((i * 29) % 60) - 30}px`, ["--rot" as string]: `${((i * 71) % 220) - 110}deg` }} />
         ))}

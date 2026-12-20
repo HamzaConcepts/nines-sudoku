@@ -25,7 +25,7 @@ export interface Effect {
   created_at: string; lands_at: string; ends_at: string; reflected: boolean;
 }
 export interface ChaosPlayer { user_id: string; cards: number; mirror_until: string | null }
-export interface ChaosEvent { type: "thrown" | "bounced" | "mirror" | "spied" | "drew" | "kept" | "wipe" | "chip"; user_id?: string; effect?: number; by?: string; left?: number }
+export interface ChaosEvent { type: "thrown" | "bounced" | "mirror" | "spied" | "drew" | "kept" | "wipe" | "chip"; user_id?: string; effect?: number; by?: string }
 export interface ChaosPublic { now: string; effects: Effect[]; players: ChaosPlayer[]; event?: ChaosEvent }
 export interface ChaosSelf { charge: number; hand: Card[]; offer: Card[]; mirror_until: string | null }
 

@@ -44,7 +44,6 @@ export function useChaos(o: ChaosOptions) {
   const [tray, setTray] = useState<Card[] | null>(null);
   const [lit, setLit] = useState<{ cells: number[]; until: number; key: number } | null>(null);
   const [spy, setSpy] = useState<{ left: Record<string, number>; until: number } | null>(null);
-  const [spied, setSpied] = useState<{ left: number; until: number } | null>(null);
   const [glint, setGlint] = useState<Record<string, number>>({});
   const [threat, setThreat] = useState<Record<string, number>>({});
   const [breaking, setBreaking] = useState<Record<string, number>>({});
@@ -127,8 +126,7 @@ export function useChaos(o: ChaosOptions) {
       if (ev.type === "spied") {
         chaosSfx.lens();
         setGlint((g) => ({ ...g, [ev.user_id!]: Date.now() }));
-        if (typeof ev.left === "number") setSpied({ left: ev.left, until: Date.now() + SPY_MS });
-        say(`${nameOf(ev.user_id)} used Spyglass and saw you have ${ev.left} cells left.`);
+        say(`${nameOf(ev.user_id)} used Spyglass on you.`);
       } else if (ev.type === "mirror") {
         chaosSfx.mirrorUp();
         say(`${nameOf(ev.user_id)} raised a Mirror.`);
@@ -332,7 +330,7 @@ export function useChaos(o: ChaosOptions) {
   const playerInfo = useCallback((uid: string) => pub?.players.find((p) => p.user_id === uid), [pub]);
 
   return {
-    enabled, pub, self, shown, aim, picking, tray, lit, spy, spied, glint, threat, breaking, busy, wiped,
+    enabled, pub, self, shown, aim, picking, tray, lit, spy, glint, threat, breaking, busy, wiped,
     local, windows, active, playerInfo,
     ingest, load, afterMove, pick, tapCard, tapRival, lantern, wipe, chip, cancel, HAND,
   };
