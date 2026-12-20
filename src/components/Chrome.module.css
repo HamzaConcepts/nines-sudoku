@@ -4,9 +4,7 @@
 }
 .topInner { max-width: calc(var(--page-max) + 2 * var(--margin)); margin: 0 auto; height: 56px; padding: 0 var(--margin); display: flex; align-items: center; gap: var(--s4); }
 .logo { font-family: var(--font-serif); font-weight: 600; font-size: 24px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
-.mark { width: 24px; height: 24px; border-radius: 2px; display: inline-grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--box); }
-.mark span { border: 0.5px solid color-mix(in srgb, var(--box) 35%, transparent); }
-.mark span:nth-child(5) { background: var(--selected); }
+.mark { width: 28px; height: 28px; display: block; flex: none; }
 .links { display: none; gap: var(--s4); margin-left: var(--s5); }
 .links a { transition: color var(--t-med); text-decoration: none; font-size: 14px; font-weight: 600; color: var(--ink-muted); padding: var(--s2) 0; border-bottom: 2px solid transparent; }
 .links a[aria-current="page"] { color: var(--brand); border-bottom-color: var(--brand); }

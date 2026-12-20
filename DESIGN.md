@@ -27,7 +27,7 @@ first.
 | `--ink` | Text, givens, the 3×3 box lines, toasts | |
 | `--page` / `--paper` / `--surface` | Background / board and cards / quiet fills (pad keys, banners) | |
 | `--brand` | The one action colour: primary buttons, selected segments, active tab, links that act | Decoration, headings, player identity |
-| `--selected` (Nines yellow) | The selected cell. Also the logo's centre cell | Anything else |
+| `--selected` (Nines yellow) | The selected cell | Anything else |
 | `--peer` | Row, column and box of the selected cell | |
 | `--same-digit` | Cells and notes with the active digit | |
 | `--you` | Your digits, your progress bar | |
@@ -44,6 +44,16 @@ first.
 | `--chaos-ink` | The Ink splat: near-black on light, pale on dark, so it always hides the digits | |
 
 One primary (filled `--brand`) button per screen. Everything else is outlined or text.
+
+## Logo
+
+The Nines mark (two joined drops between a 1 and a 9, on a red-to-blue tile) is the only
+place a gradient appears. The source is `branding/Logo.png`; every app icon in `public/`
+is made from it (`icon-192`, `icon-512`, `icon-maskable-512` full-bleed for Android,
+`apple-touch-icon` full-bleed for iOS, `favicon.ico`/`favicon-32`, and `badge-96`, a white
+silhouette for notification badges). In the app it sits at 28 px beside the "Nines"
+wordmark in the header and at 56 px on the welcome screen. Never recolour, crop or
+animate it beyond the welcome pop.
 
 ## Type
 

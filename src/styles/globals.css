@@ -163,9 +163,7 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 479px) { .hide-phone { display: none; } .stat-row div { padding: var(--s2) 4px; } .stat-row strong { font-size: 20px; line-height: 24px; } .stat-row span { font-size: 11px; line-height: 14px; } .stats-table td { padding-top: 9px; padding-bottom: 9px; } }
 .swatch { display: inline-flex; border: 1px solid currentColor; border-radius: 3px; overflow: hidden; }
 .swatch i { width: 8px; height: 14px; }
-.logo-mark { width: 40px; height: 40px; display: inline-grid; grid-template-columns: repeat(3, 1fr); border: 3px solid var(--box); border-radius: 3px; margin-bottom: 8px; }
-.logo-mark span { border: 0.5px solid color-mix(in srgb, var(--box) 35%, transparent); }
-.logo-mark span:nth-child(5) { background: var(--selected); animation: pop var(--t-slow) var(--ease-spring) 200ms both; }
+.logo-mark { width: 56px; height: 56px; display: block; margin-bottom: 8px; animation: pop var(--t-slow) var(--ease-spring) 200ms both; }
 .toc { display: flex; flex-wrap: wrap; gap: 6px; }
 .toc a { font-size: 13px; font-weight: 600; text-decoration: none; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper); transition: background-color var(--t-med); }
 @media (hover: hover) { .toc a:hover { background: var(--brand-soft); } }
