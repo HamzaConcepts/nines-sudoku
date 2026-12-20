@@ -60,9 +60,13 @@ export const Board = memo(function Board(p: BoardProps) {
               if (col === 8) cls.push(s.lastCol);
               if (r % 3 === 2 && r < 8) cls.push(s.rowBox);
               if (r === 8) cls.push(s.lastRow);
+              const peer = sel !== null && c !== sel && p.highlightPeers !== false && (rowOf(c) === rowOf(sel) || colOf(c) === colOf(sel) || boxOf(c) === boxOf(sel));
+              const same = !!focus && v === focus;
+              // The selected cell's row, column and box keep one even fill; a matching digit
+              // inside them is marked on the digit itself so the box never looks patchy.
               if (c === sel) cls.push(s.selected);
-              else if (focus && v === focus) cls.push(s.same);
-              else if (sel !== null && p.highlightPeers !== false && (rowOf(c) === rowOf(sel) || colOf(c) === colOf(sel) || boxOf(c) === boxOf(sel))) cls.push(s.peer);
+              else if (peer) cls.push(s.peer, ...(same ? [s.samePeer] : []));
+              else if (same) cls.push(s.same);
               if (state.givens[c]) cls.push(s.given);
               if (state.check[c] === "wrong") cls.push(s.wrong);
               if (state.check[c] === "pending") cls.push(s.pending);
