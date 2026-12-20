@@ -630,7 +630,9 @@ export default function MatchGame() {
           {isChaos ? (
             <RivalRail players={st.players} me={me} total={match.empty_cells} limit={match.mistake_limit} now={now} finished={finished}
               seat={(uid) => seatColour(uid)} chaos={chaos} reactions={reactions} flash={flash} />
-          ) : (
+          ) : null}
+          {isChaos && meP && <MyProgress value={meP.correct_cells} total={match.empty_cells} fill={seatColour(me)} />}
+          {isChaos ? null : (
           <div className={s.strip} aria-label="Players">
             {versus ? (
               <>
@@ -750,6 +752,20 @@ function PlayerBar(p: {
           <span className={`tabular muted ${s.cells}`}>{p.value} of {p.total} cells</span>
         </>
       )}
+    </div>
+  );
+}
+
+/** Chaos: your own exact progress, as a bar under the rival rail. Rivals stay rounded on their rings. */
+function MyProgress(p: { value: number; total: number; fill: string }) {
+  const left = Math.max(0, p.total - p.value);
+  return (
+    <div className={s.mine}>
+      <div className={s.bar} role="progressbar" aria-label="Your progress" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.value}
+        aria-valuetext={`${p.value} of ${p.total} cells, ${left} left`}>
+        <div className={s.barFill} style={{ width: `${(100 * p.value) / Math.max(1, p.total)}%`, background: p.fill }} />
+      </div>
+      <span className={`tabular muted ${s.mineText}`} aria-hidden>{p.value} of {p.total} cells · {left} left</span>
     </div>
   );
 }
