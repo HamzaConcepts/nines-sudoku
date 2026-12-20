@@ -92,7 +92,7 @@ export function RulesContent() {
 
       <section className="stack" id="interactive-versus" style={{ scrollMarginTop: 72 }}>
         <h2>Interactive versus</h2>
-        <p>Tick <strong>Interactive</strong> when you send a versus request. You still never see anyone's digits, and you no longer see their exact progress bar. Instead you get hints:</p>
+        <p>Tick <strong>Interactive</strong> when you send a versus request. You still see everyone's progress bar and cells done, and never their digits. On top of that you get hints:</p>
         <ul>
           <li><strong>Milestones.</strong> A ping when someone finishes a row, column or box on their board.</li>
           <li><strong>Heat glow.</strong> A faint glow, in their colour, on the 3×3 box someone is working in. It fades 10 seconds after their last move.</li>
