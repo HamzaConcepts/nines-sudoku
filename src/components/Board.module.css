@@ -66,6 +66,8 @@
   font-size: calc(100cqw / 9 * 0.26); font-weight: 500; color: var(--ink-muted);
 }
 .notes span { display: flex; align-items: center; justify-content: center; }
+/* A note matching the highlighted digit: a filled chip so it reads at a glance. */
+.notes .noteOn { background: var(--same-digit); color: var(--ink); font-weight: 700; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--you); }
 
 .cursor { position: absolute; inset: 1px; border: 2px solid; pointer-events: none; }
 .cursorTag {

@@ -72,3 +72,22 @@ test("rules explain strikes and winning", async ({ page }) => {
   await expect(page.getByText("Notes (the small pencil marks)")).toBeVisible();
   await expect(page.getByText(/Resigning always counts as a loss/)).toBeVisible();
 });
+
+test("pressing a digit highlights it on the board and in notes", async ({ page }) => {
+  await startSnack(page);
+  const { givens } = await game(page);
+  const blanks = givens.map((g, i) => (g ? -1 : i)).filter((i) => i >= 0);
+  const [a, b] = blanks;
+  const d = givens.find((g) => g)!; // a digit that appears as a given
+  await page.getByRole("gridcell").nth(a).click();
+  await page.getByRole("button", { name: /^Notes/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^${d}, `) }).click();
+  // The pressed key is marked, the note chip is lit, and every given d is tinted.
+  await expect(page.getByRole("button", { name: new RegExp(`^${d}, `) })).toHaveClass(/keyActive/);
+  await expect(page.getByRole("gridcell").nth(a).locator("[class*=noteOn]")).toHaveText(String(d));
+  const same = givens.map((g, i) => (g === d ? i : -1)).filter((i) => i >= 0);
+  for (const c of same) await expect(page.getByRole("gridcell").nth(c)).toHaveClass(/same/);
+  // Moving to another empty cell keeps the digit lit.
+  await page.getByRole("gridcell").nth(b).click();
+  await expect(page.getByRole("gridcell").nth(a).locator("[class*=noteOn]")).toHaveText(String(d));
+});

@@ -13,6 +13,7 @@ import { CELL_UNITS, UNITS } from "@/engine";
 import * as M from "@/game/model";
 import { useSettings } from "@/game/settings";
 import { useKeyboard } from "@/game/useKeyboard";
+import { useActiveDigit } from "@/game/useActiveDigit";
 import { sfx } from "@/game/sound";
 import { errorText } from "@/lib/errors";
 import { PLAYER_COLOURS, useSession } from "@/lib/session";
@@ -374,7 +375,10 @@ export default function MatchGame() {
     }
   }, [id, sb, load, me, match]);
 
+  const [activeDigit, pressDigit] = useActiveDigit(board, settings.highlightSame);
+
   const onDigit = useCallback((d: number, forceNote = false) => {
+    if (board && canPlay) pressDigit(d);
     if (!board || !canPlay) return;
     setNote("");
     if (board.notesMode || forceNote) { const n = M.toggleNote(board, d, true); if (n) { setBoard(n); sfx.note(); } return; }
@@ -493,6 +497,7 @@ export default function MatchGame() {
             onSelect={select}
             highlightPeers={settings.highlightPeers}
             highlightSame={settings.highlightSame}
+            activeDigit={activeDigit}
             conflicts={conflicts}
             colourOf={colourOf}
             cursors={cursorList}
@@ -539,7 +544,7 @@ export default function MatchGame() {
             </div>
           )}
           <ToolBar notesMode={board.notesMode} onUndo={undo} onErase={erase} onNotes={() => setBoard({ ...board, notesMode: !board.notesMode })} />
-          <NumberPad remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
+          <NumberPad active={activeDigit} remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
         </div>
       </div>
       {confirmLeave && (

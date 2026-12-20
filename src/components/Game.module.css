@@ -45,6 +45,7 @@
 .key:not(:disabled):hover { background: var(--brand-soft); }
 .key:not(:disabled):active { background: var(--selected); }
 .keyNotes { color: var(--ink-muted); font-size: 20px; }
+.keyActive, .keyActive:not(:disabled):hover { background: var(--same-digit); box-shadow: inset 0 0 0 2px var(--you); }
 .key:disabled { color: var(--rule); cursor: default; }
 .count { font-size: 10px; line-height: 12px; color: var(--ink-muted); font-weight: 600; margin-top: 2px; }
 

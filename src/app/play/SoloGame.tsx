@@ -12,6 +12,7 @@ import * as M from "@/game/model";
 import { useSettings } from "@/game/settings";
 import { clearSolo, LevelStats, loadSolo, newSolo, recordLocal, SoloSave, storeSolo } from "@/game/solo";
 import { useKeyboard } from "@/game/useKeyboard";
+import { useActiveDigit } from "@/game/useActiveDigit";
 import { sfx } from "@/game/sound";
 import { syncSoloResults } from "@/lib/sync";
 import { buzz, shareText, useWakeLock } from "@/game/qol";
@@ -136,7 +137,10 @@ export default function SoloGame() {
     }
   }, [save, limit, solution, finish, elapsed]);
 
+  const [activeDigit, pressDigit] = useActiveDigit(board, settings.highlightSame);
+
   const onDigit = useCallback((d: number, forceNote = false) => {
+    if (board && playing) pressDigit(d);
     if (!board || !playing) return;
     setHint(null);
     if (board.notesMode || forceNote) {
@@ -263,6 +267,7 @@ export default function SoloGame() {
             onSelect={select}
             highlightPeers={settings.highlightPeers}
             highlightSame={settings.highlightSame}
+            activeDigit={activeDigit}
             conflicts={conflicts}
             colourOf={() => "var(--you)"}
             shakeCell={shake}
@@ -305,7 +310,7 @@ export default function SoloGame() {
             onAutoNotes={autoNotes}
             onHint={doHint}
           />
-          <NumberPad remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
+          <NumberPad active={activeDigit} remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
           {help && <KeyHelp onClose={() => setHelp(false)} />}
         </div>
       </div>

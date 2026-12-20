@@ -11,6 +11,8 @@ export interface BoardProps {
   onSelect: (cell: number) => void;
   highlightPeers?: boolean;
   highlightSame?: boolean;
+  /** The digit last pressed on the pad or keyboard; highlighted on the board and in notes. */
+  activeDigit?: number;
   conflicts?: Set<number>;
   colourOf?: (owner: string | null) => string | undefined;
   cursors?: Cursor[];
@@ -34,7 +36,8 @@ function describe(state: BoardState, c: number): string {
 export const Board = memo(function Board(p: BoardProps) {
   const { state } = p;
   const sel = state.selected;
-  const selDigit = sel !== null ? state.values[sel] : 0;
+  // A filled selected cell names the digit; otherwise the last digit pressed does.
+  const focus = p.highlightSame === false ? 0 : (sel !== null && state.values[sel]) || p.activeDigit || 0;
   const cursorAt = new Map((p.cursors ?? []).map((x) => [x.cell, x]));
 
   return (
@@ -51,7 +54,7 @@ export const Board = memo(function Board(p: BoardProps) {
               if (r % 3 === 2 && r < 8) cls.push(s.rowBox);
               if (r === 8) cls.push(s.lastRow);
               if (c === sel) cls.push(s.selected);
-              else if (selDigit && p.highlightSame !== false && v === selDigit) cls.push(s.same);
+              else if (focus && v === focus) cls.push(s.same);
               else if (sel !== null && p.highlightPeers !== false && (rowOf(c) === rowOf(sel) || colOf(c) === colOf(sel) || boxOf(c) === boxOf(sel))) cls.push(s.peer);
               if (state.givens[c]) cls.push(s.given);
               if (state.check[c] === "wrong") cls.push(s.wrong);
@@ -78,7 +81,10 @@ export const Board = memo(function Board(p: BoardProps) {
                 >
                   {v ? <span className={s.digit}>{v}</span> : state.notes[c] ? (
                     <span className={s.notes} aria-hidden>
-                      {Array.from({ length: 9 }, (_, i) => <span key={i}>{state.notes[c] & bit(i + 1) ? i + 1 : ""}</span>)}
+                      {Array.from({ length: 9 }, (_, i) => {
+                        const has = (state.notes[c] & bit(i + 1)) !== 0;
+                        return <span key={i} className={has && focus === i + 1 ? s.noteOn : undefined}>{has ? i + 1 : ""}</span>;
+                      })}
                     </span>
                   ) : null}
                   {cur && (
