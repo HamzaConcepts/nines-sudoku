@@ -4,7 +4,7 @@ import "@/styles/globals.css";
 import { AppChrome } from "@/components/AppChrome";
 
 const newsreader = Newsreader({ subsets: ["latin"], weight: ["600"], variable: "--font-newsreader", display: "swap" });
-const franklin = Libre_Franklin({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-franklin", display: "swap" });
+const franklin = Libre_Franklin({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-franklin", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Nines",
@@ -19,8 +19,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#121212" },
+    { media: "(prefers-color-scheme: light)", color: "#FBF8F2" },
+    { media: "(prefers-color-scheme: dark)", color: "#13121C" },
   ],
 };
 

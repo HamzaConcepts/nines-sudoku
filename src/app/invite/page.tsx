@@ -9,9 +9,11 @@ import { useSession } from "@/lib/session";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useFriends } from "@/lib/useFriends";
 import { LEVELS } from "@/game/levels";
+import { LevelPicker } from "@/components/LevelPicker";
 
 const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 interface Choice { mode: "versus" | "chaos" | "coop"; interactive: boolean; difficulty: Difficulty; versusMistakes: 1 | 3; coopMistakes: 3 | 5; timeLimit: 0 | 10 | 20 | 30 }
+const MODE_NAME = { versus: "Versus", chaos: "Chaos", coop: "Co-op" } as const;
 const DEFAULT: Choice = { mode: "versus", interactive: true, difficulty: "medium", versusMistakes: 3, coopMistakes: 3, timeLimit: 0 };
 
 function Invite() {
@@ -51,6 +53,10 @@ function Invite() {
     router.push(`/lobby/${data}`);
   };
 
+  const pickedNames = (() => {
+    const names = picked.map((id) => friends.find((f) => f.id === id)?.username ?? "").filter(Boolean);
+    return names.length > 2 ? `${names.length} friends` : names.join(" and ");
+  })();
   const sorted = [...friends].sort((a, b) => Number(Boolean(online[b.id])) - Number(Boolean(online[a.id])) || a.username.localeCompare(b.username));
 
   return (
@@ -64,9 +70,10 @@ function Invite() {
           <button aria-pressed={c.mode === "coop"} onClick={() => update({ mode: "coop" })}>Co-op</button>
         </div>
         <p className="muted" style={{ fontSize: 14 }}>
-          {c.mode === "versus" ? "Same puzzle, separate boards, 2 to 5 players. First correct board wins. You never see each other's digits."
-            : c.mode === "chaos" ? "A versus race with power-ups. Finish a box to earn fog (blurs everyone else's notes for 10 seconds) or peek (shows exactly how far everyone is). Includes the Interactive cues."
-            : "One shared board for 2 to 5 players. Solve it together."}
+          {c.mode === "versus" ? "Same puzzle, your own boards. First correct board wins."
+            : c.mode === "chaos" ? "A race with power-ups: finish a box to earn fog or peek."
+            : "One shared board. Solve it together."}{" "}
+          <a href="/rules" style={{ color: "var(--brand)" }}>How it works</a>
         </p>
         {c.mode === "versus" && (
           <label className="row" style={{ cursor: "pointer", alignItems: "flex-start", gap: 12 }}>
@@ -74,7 +81,7 @@ function Invite() {
             <span>
               <strong>Interactive</strong>
               <span className="muted" style={{ display: "block", fontSize: 14 }}>
-                Hints about the others, never their digits: a ping when they finish a row, column or box, a glow on the box they're in, a flame for hot streaks, and a final-stretch alert. Their exact progress stays hidden.
+                See where the others are working and when they finish a row, never their digits.
               </span>
             </span>
           </label>
@@ -99,9 +106,9 @@ function Invite() {
       </section>
       <section className="stack">
         <p className="overline">Difficulty</p>
-        <div className="seg seg-wrap" role="group" aria-label="Difficulty">
-          {DIFFICULTIES.map((d) => <button key={d} aria-pressed={c.difficulty === d} onClick={() => update({ difficulty: d })} style={{ ["--seg-on" as string]: `var(--lvl-${d})` }}>{LEVEL[d]}</button>)}
-        </div>
+        <LevelPicker value={c.difficulty} onChange={(d) => update({ difficulty: d })} />
+      </section>
+      <section className="stack">
         <p className="overline">{race ? "Mistakes allowed (each)" : "Mistakes allowed (team)"}</p>
         <div className="seg" role="group" aria-label="Mistakes">
           {race
@@ -118,7 +125,12 @@ function Invite() {
         )}
       </section>
       {err && <p className="error-text" role="alert">{err}</p>}
-      <button className="btn btn-primary btn-block" disabled={!picked.length || busy} onClick={send}>Send request</button>
+      <div className="sticky-action">
+        {!picked.length && <p className="muted" style={{ fontSize: 13, textAlign: "center" }}>Pick at least one friend</p>}
+        <button className="btn btn-primary btn-block" disabled={!picked.length || busy} onClick={send}>
+          {picked.length ? `Invite ${pickedNames} · ${MODE_NAME[c.mode]}` : "Send request"}
+        </button>
+      </div>
     </main>
   );
 }

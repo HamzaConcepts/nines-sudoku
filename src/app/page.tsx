@@ -6,7 +6,9 @@ import { Board } from "@/components/Board";
 import { formatTime } from "@/components/Controls";
 import { Difficulty, DIFFICULTIES } from "@/engine";
 import { newBoard } from "@/game/model";
-import { loadSolo, SoloSave } from "@/game/solo";
+import { loadSolo, loadStats, SoloSave } from "@/game/solo";
+import { LevelPicker } from "@/components/LevelPicker";
+import { FriendsIcon, SoloIcon } from "@/components/Icons";
 import { signInWithGoogle } from "@/lib/auth";
 import { useSession } from "@/lib/session";
 import { supabaseConfigured } from "@/lib/supabase/client";
@@ -14,7 +16,15 @@ import { IncomingRequests } from "@/components/Requests";
 import { LEVELS } from "@/game/levels";
 
 const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
-const SAMPLE = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+// A Brain Jog puzzle part-way through: givens in ink, a few of "your" digits in blue, one cell selected.
+const SAMPLE_GIVENS = "326050400900000060170206000001043000700000003000190500000905028080000009009060754";
+const SAMPLE_SOLUTION = "326859471958714362174236895691543287745682913832197546463975128587421639219368754";
+function sampleBoard() {
+  const b = newBoard([...SAMPLE_GIVENS].map(Number));
+  for (const c of [3, 5, 8, 10, 11, 19, 20, 27, 31]) { b.values[c] = Number(SAMPLE_SOLUTION[c]); b.check[c] = "correct"; }
+  b.selected = 22;
+  return b;
+}
 
 function Home() {
   const router = useRouter();
@@ -23,12 +33,15 @@ function Home() {
   const [resume, setResume] = useState<SoloSave | null>(null);
   const [level, setLevel] = useState<Difficulty>("easy");
   const [replace, setReplace] = useState(false);
+  const [streak, setStreak] = useState(0);
 
   useEffect(() => {
     const s = loadSolo();
     if (s?.status === "playing") setResume(s);
     const last = localStorage.getItem("nines-level") as Difficulty | null;
     if (last && DIFFICULTIES.includes(last)) setLevel(last);
+    const st = loadStats();
+    setStreak(Math.max(0, ...Object.values(st).map((x) => x.streak)));
   }, []);
 
   const pick = (d: Difficulty) => { setLevel(d); setReplace(false); localStorage.setItem("nines-level", d); };
@@ -43,20 +56,23 @@ function Home() {
   if (!user && supabaseConfigured) {
     return (
       <main className="page" style={{ maxWidth: 480 }}>
-        <div className="stack" style={{ gap: 8, marginTop: 16 }}>
-          <h1>Nines</h1>
-          <p className="muted">Sudoku with friends. Race them, solve together, or play alone.</p>
+        <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+          <p className="overline">Sudoku with friends</p>
+          <h1 style={{ maxWidth: "14ch" }}>Race them, solve together, or play alone.</h1>
         </div>
         <div style={{ maxWidth: 360, width: "100%", alignSelf: "center" }} aria-hidden>
-          <Board state={newBoard([...SAMPLE].map(Number))} onSelect={() => {}} />
+          <Board state={sampleBoard()} onSelect={() => {}} highlightPeers colourOf={() => "var(--you)"} />
         </div>
         {params.get("signin") === "failed" && <p className="error-text">Sign-in did not finish. Try again.</p>}
         <div className="stack">
           <button className="btn btn-primary btn-block" onClick={() => signInWithGoogle()}>
             <GoogleMark /> Continue with Google
           </button>
-          <Link className="btn btn-text btn-block" href={`/play?d=easy${resume ? "&resume=1" : ""}`}>Play a puzzle first</Link>
-          <Link className="btn btn-text btn-block" href="/rules">How to play</Link>
+          <div className="row" style={{ justifyContent: "center", gap: 8 }}>
+            <Link className="btn btn-text" href={`/play?d=easy${resume ? "&resume=1" : ""}`}>Try a puzzle first</Link>
+            <span className="muted" aria-hidden>·</span>
+            <Link className="btn btn-text" href="/rules">How to play</Link>
+          </div>
         </div>
       </main>
     );
@@ -66,42 +82,42 @@ function Home() {
     <main className="page">
       <IncomingRequests />
       {resume && (
-        <div className="card">
-          <p className="overline">Unfinished</p>
+        <div className="card tile">
           <div className="row">
-            <div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p className="overline">Unfinished</p>
               <strong>{LEVEL[resume.difficulty]}</strong>
-              <p className="muted" style={{ fontSize: 14 }}>{formatTime(resume.elapsedMs)} played · {resume.board.values.filter((v) => v).length} of 81 filled</p>
+              <p className="muted tabular" style={{ fontSize: 14 }}>{formatTime(resume.elapsedMs)} played · {resume.board.values.filter((v) => v).length} of 81 filled</p>
             </div>
-            <span className="spacer" />
             <Link className="btn" href="/play?resume=1">Resume</Link>
           </div>
         </div>
       )}
-      <section className="card" style={{ borderTop: `4px solid var(--lvl-${level})` }}>
-        <h2>Play solo</h2>
-        <p className="overline">Difficulty</p>
-        <div className="seg seg-wrap" role="group" aria-label="Difficulty">
-          {DIFFICULTIES.map((d) => (
-            <button key={d} aria-pressed={level === d} onClick={() => pick(d)} style={{ ["--seg-on" as string]: `var(--lvl-${d})` }}>{LEVEL[d]}</button>
-          ))}
+      <section className="card tile">
+        <div className="row tile-head">
+          <span className="tile-icon" aria-hidden><SoloIcon /></span>
+          <h2 style={{ flex: 1 }}>Solo</h2>
+          {streak > 1 && <span className="chip" title="Wins in a row at one level">Streak {streak}</span>}
         </div>
-        <p className="muted" style={{ fontSize: 14 }} aria-live="polite"><strong style={{ color: "var(--ink)" }}>{LEVELS[level].plain}.</strong> {LEVELS[level].blurb}</p>
+        <LevelPicker value={level} onChange={pick} />
         {replace && resume && <p role="alert" style={{ fontSize: 14 }}>This replaces your unfinished {LEVEL[resume.difficulty]} game.</p>}
-        <button className="btn btn-primary btn-block" onClick={start}>{replace ? "Start new puzzle anyway" : "Play solo"}</button>
+        <button className="btn btn-primary btn-block" onClick={start}>{replace ? "Start new puzzle anyway" : `Play ${LEVEL[level]}`}</button>
       </section>
-      <section className="card" style={{ borderTop: "4px solid var(--p2)" }}>
-        <h2>Play with a friend</h2>
-        <p className="muted">Race on the same puzzle in Versus, or share one board in Co-op.</p>
+      <section className="card tile">
+        <div className="row tile-head">
+          <span className="tile-icon" aria-hidden><FriendsIcon /></span>
+          <h2 style={{ flex: 1 }}>With friends</h2>
+        </div>
+        <p className="muted">Race on the same puzzle in Versus, or share one board in Co-op. Up to five players.</p>
         {profile ? (
-          <Link className="btn btn-primary btn-block" href="/invite" style={{ background: "var(--p2)", borderColor: "var(--p2)" }}>Play with a friend</Link>
+          <Link className="btn btn-block" href="/invite">Choose friends</Link>
         ) : supabaseConfigured ? (
           <button className="btn btn-block" onClick={() => signInWithGoogle("/invite")}>Sign in to play with friends</button>
         ) : (
           <p className="muted" style={{ fontSize: 14 }}>Multiplayer needs Supabase. See the README to connect it.</p>
         )}
       </section>
-      <p style={{ textAlign: "center" }}><Link className="btn btn-text" href="/rules">How to play and the rules</Link></p>
+      <p style={{ textAlign: "center" }}><Link className="btn btn-text" href="/rules">How to play</Link></p>
     </main>
   );
 }

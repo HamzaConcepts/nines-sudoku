@@ -74,24 +74,26 @@ function LobbyView() {
     <main className="page" style={{ maxWidth: 480 }}>
       <div className="stack" style={{ gap: 4 }}>
         <p className="overline">Lobby</p>
-        <h1>{modeName(lobby)}, {LEVEL[lobby.difficulty]}</h1>
+        <h1>{modeName(lobby)}</h1>
         <p className="muted">
-          {lobby.mistake_limit} {lobby.mistake_limit === 1 ? "mistake" : "mistakes"} {lobby.mode === "coop" ? "for the team" : "each"}
+          {LEVEL[lobby.difficulty]} · {lobby.mistake_limit} {lobby.mistake_limit === 1 ? "mistake" : "mistakes"} {lobby.mode === "coop" ? "for the team" : "each"}
           {lobby.time_limit_min ? ` · ${lobby.time_limit_min} min limit` : ""}
-          {open ? ` · closes in ${formatTime(left)}` : ""}
         </p>
+        {open && <p className="muted tabular" style={{ fontSize: 14 }}>Closes in {formatTime(left)}</p>}
       </div>
       <ul className="list">
         <li>
           <Badge name={lobby.sender.username} colour={lobby.sender.badge_colour} />
           <strong style={{ flex: 1 }}>{lobby.sender.username}{mine ? " (you)" : ""}</strong>
-          <span className="chip chip-online">Host</span>
+          <span className="chip">Host</span>
         </li>
         {lobby.match_invitees.map((i) => (
           <li key={i.user_id}>
             <Badge name={i.profiles.username} colour={i.profiles.badge_colour} />
             <strong style={{ flex: 1 }}>{i.profiles.username}{i.user_id === profile?.id ? " (you)" : ""}</strong>
-            <span className={`chip ${i.response === "joined" ? "chip-online" : ""}`}>{RESPONSE[i.response]}</span>
+            <span className={`chip ${i.response === "joined" ? "chip-online" : ""}`} style={i.response === "declined" ? { opacity: 0.6 } : undefined}>
+              {i.response === "waiting" && open && <span className="live-dot" style={{ width: 6, height: 6, marginRight: 6, verticalAlign: 1 }} aria-hidden />}{RESPONSE[i.response]}
+            </span>
           </li>
         ))}
       </ul>
@@ -99,7 +101,8 @@ function LobbyView() {
       {err && <p className="error-text" role="alert">{err}</p>}
       {open && mine && (
         <div className="stack">
-          <p className="muted" style={{ fontSize: 14 }}>Stay on this page. Leaving it cancels the request.</p>
+          <p className="banner-note">Stay on this page. Leaving it cancels the request.</p>
+          {lobby.match_invitees.length === 1 && <p className="muted" style={{ fontSize: 14 }}>Starts as soon as {lobby.match_invitees[0].profiles.username} joins.</p>}
           {lobby.match_invitees.length > 1 && lobby.match_invitees.some((i) => i.response === "joined") && (
             <button className="btn btn-primary btn-block" onClick={() => act("start_now", { request_id: lobby.id })}>Start with who joined</button>
           )}
@@ -112,7 +115,7 @@ function LobbyView() {
           <button className="btn btn-text btn-block" onClick={() => act("respond_match_request", { request_id: lobby.id, join_it: false })}>Not now</button>
         </div>
       )}
-      {open && me?.response === "joined" && <p className="muted">You're in. Waiting for the others.</p>}
+      {open && me?.response === "joined" && <p className="muted"><span className="live-dot" style={{ marginRight: 8 }} aria-hidden />You're in. Waiting for the others.</p>}
       {!open && <button className="btn btn-block" onClick={() => router.push("/")}>Back to Play</button>}
     </main>
   );

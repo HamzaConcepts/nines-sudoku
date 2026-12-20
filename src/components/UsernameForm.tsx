@@ -42,7 +42,7 @@ export function UsernameForm({ initial, initialColour = 1, submitLabel, onDone }
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={20} aria-describedby="name-status" autoFocus />
         <span id="name-status" style={{ fontSize: 14, minHeight: 20 }} aria-live="polite"
           className={status === "available" ? "success-text" : status === "taken" || status === "invalid" ? "error-text" : "muted"}>
-          {status === "checking" ? "Checking…" : status === "available" ? "Available" : status === "taken" ? "Taken" : status === "invalid" ? "3 to 20 letters, numbers or underscores" : "Friends find you by this name."}
+          {status === "checking" ? "Checking…" : status === "available" ? "Available" : status === "taken" ? "Taken" : status === "invalid" ? "3 to 20 letters, numbers or underscores" : "3 to 20 letters, numbers or underscores. Friends find you by it."}
         </span>
       </label>
       <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
@@ -50,8 +50,8 @@ export function UsernameForm({ initial, initialColour = 1, submitLabel, onDone }
         <div className="row">
           {[1, 2, 3, 4, 5, 6].map((c) => (
             <button key={c} type="button" onClick={() => setColour(c)} aria-pressed={colour === c} aria-label={`Colour ${c}`}
-              style={{ border: 0, background: "none", padding: 2, borderRadius: "50%", boxShadow: colour === c ? "0 0 0 2px var(--ink)" : "none", cursor: "pointer" }}>
-              <Badge name={clean || "?"} colour={c} size={36} />
+              style={{ border: 0, background: "none", padding: 2, borderRadius: "50%", boxShadow: colour === c ? "0 0 0 2px var(--ink)" : "none", cursor: "pointer", transform: colour === c ? "scale(1.08)" : "none", transition: "transform var(--t-med) var(--ease-spring), box-shadow var(--t-med)" }}>
+              <Badge name={clean || " "} colour={c} size={36} />
             </button>
           ))}
         </div>

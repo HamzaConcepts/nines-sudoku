@@ -10,7 +10,7 @@ import { syncSoloResults } from "@/lib/sync";
 import { refreshPush } from "@/lib/push";
 import { sfx } from "@/game/sound";
 import s from "./Chrome.module.css";
-import { BellIcon, SettingsIcon } from "./Icons";
+import { BellIcon, FriendsIcon, ProfileIcon, SettingsIcon, SoloIcon } from "./Icons";
 import { LEVELS } from "@/game/levels";
 import { modeName } from "@/game/modes";
 
@@ -92,7 +92,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       if (seen.has(t.id)) return;
       seen.add(t.id);
       sessionStorage.setItem("nines-seen", JSON.stringify([...seen].slice(-200)));
-      useSession.getState().toast(t);
+      // Home and the inbox already list match invites, so a toast there would say it twice.
+      const listed = Boolean(t.requestId) && (location.pathname === "/" || location.pathname === "/inbox");
+      if (!listed) useSession.getState().toast(t);
       sfx.request();
       if (document.hidden && "Notification" in window && Notification.permission === "granted") {
         try { new Notification("Nines", { body: t.text, icon: "/icon.svg", tag: t.id }); } catch {}
@@ -207,12 +209,13 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     })();
   }, [uid, session.version, path]);
 
-  const tabs = [
-    { href: "/", label: "Play" },
-    { href: "/friends", label: "Friends" },
-    { href: "/profile", label: "Profile" },
-  ];
-  const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const tabs = session.profile ? [
+    { href: "/", label: "Play", icon: <SoloIcon /> },
+    { href: "/friends", label: "Friends", icon: <FriendsIcon /> },
+    { href: "/profile", label: "Profile", icon: <ProfileIcon /> },
+  ] : [];
+  // Pages reached from Play (invite, lobby, rules) keep the Play tab lit.
+  const current = (href: string) => (href === "/" ? path === "/" || /^\/(invite|lobby|rules|inbox)/.test(path) : path.startsWith(href));
   const hideChrome = inGame || path.startsWith("/welcome");
 
   return (
@@ -222,7 +225,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           <div className={s.topInner}>
             <Link href="/" className={s.logo}><span className={s.mark} aria-hidden>{Array.from({ length: 9 }, (_, i) => <span key={i} />)}</span>Nines</Link>
             <nav className={s.links} aria-label="Main">
-              {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.label}</Link>)}
+              {tabs.filter((t) => t.href !== "/profile").map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.label}</Link>)}
             </nav>
             <div className={s.icons}>
               {session.profile && (
@@ -233,7 +236,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
               <Link href="/settings" className={s.icon} aria-label="Settings"><SettingsIcon /></Link>
               {session.profile && (
                 <Link href="/profile" className={s.icon} aria-label="Profile">
-                  <span className="badge" style={{ background: badgeColour(session.profile.badge_colour), width: 28, height: 28, fontSize: 12 }}>{session.profile.username[0]}</span>
+                  <span className="badge" style={{ background: badgeColour(session.profile.badge_colour), width: 30, height: 30, fontSize: 13 }}>{session.profile.username[0]}</span>
                 </Link>
               )}
             </div>
@@ -241,12 +244,12 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         </header>
       )}
       {children}
-      {!hideChrome && (
+      {!hideChrome && tabs.length > 0 && (
         <nav className={s.tabs} aria-label="Main">
-          {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.label}</Link>)}
+          {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.icon}<span>{t.label}</span></Link>)}
         </nav>
       )}
-      <div className={s.toasts} aria-live="polite">
+      <div className={`${s.toasts} ${hideChrome ? s.toastsTop : ""}`} aria-live="polite">
         {session.toasts.map((t) => (
           <div key={t.id} className={s.toast} role="status">
             <span style={{ flex: 1 }}>{t.text}</span>

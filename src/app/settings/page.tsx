@@ -9,7 +9,7 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint?: string
     <li>
       <label className="row" style={{ flex: 1, cursor: "pointer" }}>
         <span style={{ flex: 1 }}>{label}{hint && <span className="muted" style={{ display: "block", fontSize: 14 }}>{hint}</span>}</span>
-        <input type="checkbox" role="switch" checked={value} onChange={(e) => onChange(e.target.checked)} style={{ width: 22, height: 22, accentColor: "var(--ink)" }} />
+        <input type="checkbox" role="switch" className="switch" checked={value} onChange={(e) => onChange(e.target.checked)} />
       </label>
     </li>
   );
@@ -47,21 +47,35 @@ export default function SettingsPage() {
         </div>
         <p className="muted" style={{ fontSize: 14 }}>With a limit, each digit is checked as you place it. Otherwise nothing is checked until the board is full.</p>
       </section>
-      <ul className="list">
-        <Toggle label="Auto-clean notes" hint="Placing a digit removes it from notes in the same row, column and box" value={st.autoClean} onChange={(v) => st.set({ autoClean: v })} />
-        <Toggle label="Highlight row, column and box" value={st.highlightPeers} onChange={(v) => st.set({ highlightPeers: v })} />
-        <Toggle label="Highlight same digit" value={st.highlightSame} onChange={(v) => st.set({ highlightSame: v })} />
-        <Toggle label="Show clock" value={st.showClock} onChange={(v) => st.set({ showClock: v })} />
-        <Toggle label="Larger digits" value={st.largeDigits} onChange={(v) => st.set({ largeDigits: v })} />
-        <Toggle label="Sounds" hint="Short dings for moves, mistakes, finished rows, reactions and requests" value={st.sound} onChange={(v) => st.set({ sound: v })} />
-        <Toggle label="Vibration" hint="A short buzz on a mistake, on phones that support it" value={st.haptics} onChange={(v) => st.set({ haptics: v })} />
-        <Toggle label="Keep screen on during a game" value={st.keepAwake} onChange={(v) => st.set({ keepAwake: v })} />
-      </ul>
+      <section className="stack" style={{ gap: 0 }}>
+        <p className="overline">Board</p>
+        <ul className="list">
+          <Toggle label="Auto-clean notes" hint="Placing a digit removes it from notes in the same row, column and box" value={st.autoClean} onChange={(v) => st.set({ autoClean: v })} />
+          <Toggle label="Highlight row, column and box" value={st.highlightPeers} onChange={(v) => st.set({ highlightPeers: v })} />
+          <Toggle label="Highlight same digit" value={st.highlightSame} onChange={(v) => st.set({ highlightSame: v })} />
+          <Toggle label="Show clock" value={st.showClock} onChange={(v) => st.set({ showClock: v })} />
+          <Toggle label="Larger digits" value={st.largeDigits} onChange={(v) => st.set({ largeDigits: v })} />
+        </ul>
+      </section>
+      <section className="stack" style={{ gap: 0 }}>
+        <p className="overline">Feedback</p>
+        <ul className="list">
+          <Toggle label="Sounds" hint="Short dings for moves, mistakes, finished rows, reactions and requests" value={st.sound} onChange={(v) => st.set({ sound: v })} />
+          <Toggle label="Vibration" hint="A short buzz on a mistake, on phones that support it" value={st.haptics} onChange={(v) => st.set({ haptics: v })} />
+          <Toggle label="Keep screen on during a game" value={st.keepAwake} onChange={(v) => st.set({ keepAwake: v })} />
+        </ul>
+      </section>
       <section className="stack">
         <p className="overline">Colours</p>
         <div className="seg" role="group" aria-label="Colours">
-          <button aria-pressed={st.palette === "lively"} onClick={() => st.set({ palette: "lively" })}>Lively</button>
-          <button aria-pressed={st.palette === "classic"} onClick={() => st.set({ palette: "classic" })}>Classic</button>
+          {(["lively", "classic"] as const).map((pal) => (
+            <button key={pal} aria-pressed={st.palette === pal} onClick={() => st.set({ palette: pal })} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+              <span className="swatch" aria-hidden>
+                {(pal === "lively" ? ["#2563EB", "#FFD84D", "#B45309"] : ["#121212", "#FFDA5C", "#5A5A5A"]).map((c) => <i key={c} style={{ background: c }} />)}
+              </span>
+              {pal === "lively" ? "Lively" : "Classic"}
+            </button>
+          ))}
         </div>
       </section>
       <section className="stack">

@@ -11,3 +11,13 @@ export const SettingsIcon = () => <svg {...base}><circle cx="12" cy="12" r="3" /
 export const BellIcon = () => <svg {...base}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>;
 export const MoreIcon = () => <svg {...base}><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>;
 export const FlagIcon = () => <svg {...base}><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></svg>;
+/** One 3x3 box with a pencilled digit: solo play. */
+export const SoloIcon = () => <svg {...base}><rect x="4" y="4" width="16" height="16" rx="1" /><path d="M9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16" strokeWidth={1} /><path d="M11 11.2h2v2.2h-2z" fill="currentColor" stroke="none" /></svg>;
+/** Two people: playing with friends. */
+export const FriendsIcon = () => <svg {...base}><circle cx="9" cy="8" r="3.2" /><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5" /><circle cx="16.5" cy="9" r="2.6" /><path d="M16 14.5c2.6 0 4.4 1.5 5 4.2" /></svg>;
+export const ProfileIcon = () => <svg {...base}><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20c.9-3.8 3.8-5.8 7.5-5.8s6.6 2 7.5 5.8" /></svg>;
+export const CopyIcon = () => <svg {...base}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" /></svg>;
+export const ShareIcon = () => <svg {...base}><path d="M12 15V3.5" /><path d="m7.5 8 4.5-4.5L16.5 8" /><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" /></svg>;
+export const SmileIcon = () => <svg {...base}><circle cx="12" cy="12" r="8.5" /><path d="M8.5 14.2c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2" /><path d="M9.2 9.6h.01M14.8 9.6h.01" strokeWidth={2.2} /></svg>;
+export const FogIcon = () => <svg {...base}><path d="M4 10h11M7 14h13M4 18h9" /><path d="M17 10h3" /><path d="M8 6h8" /></svg>;
+export const EyeIcon = () => <svg {...base}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></svg>;

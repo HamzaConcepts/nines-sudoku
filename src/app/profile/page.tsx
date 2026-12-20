@@ -29,8 +29,23 @@ function Profile() {
         <div style={{ flex: 1 }}>
           <h1 style={{ fontSize: 28 }}>{profile.username}</h1>
         </div>
-        {!editing && <button className="btn" onClick={() => setEditing(true)}>Edit profile</button>}
+        {!editing && <button className="btn" onClick={() => setEditing(true)}>Edit</button>}
       </div>
+      {stats && (() => {
+        const all = Object.values(stats.solo ?? {});
+        const games = all.reduce((n, x) => n + x.games, 0);
+        const wins = all.reduce((n, x) => n + x.wins, 0);
+        const streak = Math.max(0, ...all.map((x) => x.streak));
+        const h = (stats.head_to_head ?? []).reduce((n, x) => n + x.wins, 0);
+        return (
+          <div className="stat-row">
+            <div><strong>{games}</strong><span>Solo games</span></div>
+            <div><strong>{games ? Math.round((100 * wins) / games) : 0}%</strong><span>Solved</span></div>
+            <div><strong>{streak}</strong><span>Top streak</span></div>
+            <div><strong>{h}</strong><span>Versus wins</span></div>
+          </div>
+        );
+      })()}
       {editing && (
         <div className="card">
           <UsernameForm initial={profile.username} initialColour={profile.badge_colour} submitLabel="Save"
@@ -40,21 +55,21 @@ function Profile() {
       )}
       <section className="stack">
         <h2>Solo</h2>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }} className="tabular">
+        <table className="stats-table tabular">
           <thead>
-            <tr style={{ textAlign: "left" }} className="overline">
-              <th style={{ padding: "8px 0" }}>Level</th><th>Played</th><th>Won</th><th>Best</th><th>Average</th><th>Streak</th>
+            <tr>
+              <th>Level</th><th>Played</th><th>Won</th><th>Best</th><th className="hide-phone">Avg</th><th>Streak</th>
             </tr>
           </thead>
           <tbody>
             {DIFFICULTIES.map((d) => {
               const x = stats?.solo?.[d];
               return (
-                <tr key={d} style={{ borderTop: "1px solid var(--rule)" }}>
-                  <td style={{ padding: "12px 0", fontWeight: 600 }}>{LEVEL[d]}</td>
+                <tr key={d} style={x?.games ? undefined : { opacity: 0.45 }}>
+                  <td><span className="lvl-dot" style={{ background: `var(--lvl-${d})` }} aria-hidden />{LEVEL[d]}</td>
                   <td>{x?.games ?? 0}</td><td>{x?.wins ?? 0}</td>
                   <td>{x?.best_ms ? formatTime(x.best_ms) : "–"}</td>
-                  <td>{x?.avg_ms ? formatTime(x.avg_ms) : "–"}</td>
+                  <td className="hide-phone">{x?.avg_ms ? formatTime(x.avg_ms) : "–"}</td>
                   <td>{x?.streak ?? 0}</td>
                 </tr>
               );
@@ -63,7 +78,7 @@ function Profile() {
         </table>
       </section>
       <section className="stack">
-        <h2>Head to head</h2>
+        <div className="row"><h2 style={{ flex: 1 }}>Head to head</h2>{!!stats?.head_to_head?.length && <span className="overline">W–L–D</span>}</div>
         {!stats?.head_to_head?.length && <p className="muted">Finish a versus match to start a record.</p>}
         <ul className="list">
           {stats?.head_to_head?.map((h) => (
@@ -76,15 +91,16 @@ function Profile() {
         </ul>
       </section>
       <section className="stack">
-        <button className="btn btn-block" onClick={signOut}>Sign out</button>
-        {!confirmDelete ? (
-          <button className="btn btn-text" style={{ color: "var(--error)" }} onClick={() => setConfirmDelete(true)}>Delete account</button>
-        ) : (
+        <div className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--rule)", paddingTop: 12 }}>
+          <button className="btn btn-text" onClick={signOut}>Sign out</button>
+          {!confirmDelete && <button className="btn btn-text" style={{ color: "var(--error)" }} onClick={() => setConfirmDelete(true)}>Delete account</button>}
+        </div>
+        {confirmDelete && (
           <div className="card">
             <p>Delete your account, friends and stats? This cannot be undone.</p>
             <div className="row">
-              <button className="btn" onClick={() => setConfirmDelete(false)}>Keep account</button>
-              <button className="btn btn-primary" style={{ background: "var(--error)", borderColor: "var(--error)" }}
+              <button className="btn btn-primary" onClick={() => setConfirmDelete(false)}>Keep account</button>
+              <button className="btn btn-danger"
                 onClick={async () => { await supabaseBrowser().rpc("delete_account"); await signOut(); }}>Delete</button>
             </div>
           </div>

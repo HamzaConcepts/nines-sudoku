@@ -4,8 +4,8 @@
   "description": "Sudoku with friends: solo, co-op and versus.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#FBF8F2",
+  "theme_color": "#FBF8F2",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]

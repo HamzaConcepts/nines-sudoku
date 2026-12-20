@@ -1,13 +1,14 @@
 "use client";
-import Link from "next/link";
 import { Badge } from "@/components/Badge";
 import { MatchRequestRow, useIncomingMatches } from "@/components/Requests";
 import { SignInGate } from "@/components/SignInGate";
 import { useFriends } from "@/lib/useFriends";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 function Inbox() {
   const matches = useIncomingMatches(true);
-  const { requests } = useFriends();
+  const { requests, reload } = useFriends();
+  const respond = async (id: string, accept: boolean) => { await supabaseBrowser().rpc("respond_friend_request", { request_id: id, accept }); void reload(); };
   const incoming = requests.filter((r) => r.incoming);
   return (
     <main className="page">
@@ -25,7 +26,8 @@ function Inbox() {
             <li key={r.id}>
               <Badge name={r.other.username} colour={r.other.badge_colour} />
               <strong style={{ flex: 1 }}>{r.other.username}</strong>
-              <Link className="btn" href="/friends">Respond</Link>
+              <button className="btn btn-text" onClick={() => respond(r.id, false)}>Decline</button>
+              <button className="btn btn-primary" onClick={() => respond(r.id, true)}>Accept</button>
             </li>
           ))}
         </ul>

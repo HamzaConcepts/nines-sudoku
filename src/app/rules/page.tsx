@@ -12,8 +12,19 @@ export default function RulesPage() {
         <p className="overline">How to play</p>
         <h1>The rules</h1>
       </div>
+      <nav className="toc" aria-label="On this page">
+          <a href="#sudoku">Sudoku</a>
+          <a href="#levels">Levels</a>
+          <a href="#what-counts-as-a-strike">What counts as a strike</a>
+          <a href="#solo">Solo</a>
+          <a href="#versus">Versus</a>
+          <a href="#interactive-versus">Interactive versus</a>
+          <a href="#chaos">Chaos</a>
+          <a href="#co-op">Co-op</a>
+          <a href="#requests">Requests</a>
+      </nav>
 
-      <section className="stack">
+      <section className="stack" id="sudoku" style={{ scrollMarginTop: 72 }}>
         <h2>Sudoku</h2>
         <ul>
           <li>The board is 9 rows by 9 columns, split into nine 3×3 boxes.</li>
@@ -24,7 +35,7 @@ export default function RulesPage() {
         </ul>
       </section>
 
-      <section className="stack">
+      <section className="stack" id="levels" style={{ scrollMarginTop: 72 }}>
         <h2>Levels</h2>
         <dl>
           {DIFFICULTIES.map((d) => (
@@ -37,7 +48,7 @@ export default function RulesPage() {
         <p className="muted">Levels are set by the hardest trick the puzzle needs, not just by how many digits are given.</p>
       </section>
 
-      <section className="stack">
+      <section className="stack" id="what-counts-as-a-strike" style={{ scrollMarginTop: 72 }}>
         <h2>What counts as a strike</h2>
         <p>A strike (a mistake) is placing a digit that is not the one in the puzzle's solution.</p>
         <ul>
@@ -55,7 +66,7 @@ export default function RulesPage() {
         <p>A correct digit locks in place and can't be erased, so a right answer is never lost by accident.</p>
       </section>
 
-      <section className="stack">
+      <section className="stack" id="solo" style={{ scrollMarginTop: 72 }}>
         <h2>Solo</h2>
         <ul>
           <li><strong>Win</strong> by filling every cell correctly.</li>
@@ -69,7 +80,7 @@ export default function RulesPage() {
         </ul>
       </section>
 
-      <section className="stack">
+      <section className="stack" id="versus" style={{ scrollMarginTop: 72 }}>
         <h2>Versus (2 to 5 players)</h2>
         <ul>
           <li>Everyone gets the same puzzle on their own board. You see each other's progress bars and strikes, but never each other's digits.</li>
@@ -86,7 +97,7 @@ export default function RulesPage() {
         </ul>
       </section>
 
-      <section className="stack">
+      <section className="stack" id="interactive-versus" style={{ scrollMarginTop: 72 }}>
         <h2>Interactive versus</h2>
         <p>Tick <strong>Interactive</strong> when you send a versus request. You still never see anyone's digits, and you no longer see their exact progress bar. Instead you get hints:</p>
         <ul>
@@ -97,7 +108,7 @@ export default function RulesPage() {
         </ul>
       </section>
 
-      <section className="stack">
+      <section className="stack" id="chaos" style={{ scrollMarginTop: 72 }}>
         <h2>Chaos (2 to 5 players)</h2>
         <ul>
           <li>A versus race with every Interactive hint, plus power-ups. All the versus rules above apply.</li>
@@ -107,7 +118,7 @@ export default function RulesPage() {
         </ul>
       </section>
 
-      <section className="stack">
+      <section className="stack" id="co-op" style={{ scrollMarginTop: 72 }}>
         <h2>Co-op (2 to 5 players)</h2>
         <ul>
           <li>Everyone works on one shared board. Each player's digits appear in their own colour, and you can see where the others are looking.</li>
@@ -121,7 +132,7 @@ export default function RulesPage() {
         </ul>
       </section>
 
-      <section className="stack">
+      <section className="stack" id="requests" style={{ scrollMarginTop: 72 }}>
         <h2>Requests</h2>
         <ul>
           <li>You can only invite friends. Add them by username on the Friends tab.</li>
