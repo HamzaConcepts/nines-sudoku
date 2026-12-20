@@ -1,6 +1,6 @@
 // Nines service worker: keeps the app shell and solo game available offline.
-const CACHE = "nines-v2";
-const SHELL = ["/", "/play", "/rules", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "nines-v3";
+const SHELL = ["/", "/play", "/rules", "/manifest.webmanifest", "/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -41,7 +41,7 @@ self.addEventListener("push", (e) => {
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
     if (wins.some((w) => w.visibilityState === "visible" && w.focused)) return;
     return self.registration.showNotification(data.title || "Nines", {
-      body: data.body || "", tag: data.tag, renotify: Boolean(data.tag), icon: "/icon.svg", badge: "/icon.svg",
+      body: data.body || "", tag: data.tag, renotify: Boolean(data.tag), icon: "/icon-192.png", badge: "/badge-96.png",
       data: { url: data.url || "/" },
     });
   }));

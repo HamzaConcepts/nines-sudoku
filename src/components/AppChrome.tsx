@@ -105,7 +105,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       if (!listed) useSession.getState().toast(t);
       sfx.request();
       if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-        try { new Notification("Nines", { body: t.text, icon: "/icon.svg", tag: t.id }); } catch {}
+        try { new Notification("Nines", { body: t.text, icon: "/icon-192.png", tag: t.id }); } catch {}
       }
     };
 
@@ -231,7 +231,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       {!hideChrome && (
         <header className={s.top}>
           <div className={s.topInner}>
-            <Link href="/" className={s.logo}><span className={s.mark} aria-hidden>{Array.from({ length: 9 }, (_, i) => <span key={i} />)}</span>Nines</Link>
+            <Link href="/" className={s.logo}><img className={s.mark} src="/icon-192.png" alt="" width={28} height={28} />Nines</Link>
             <nav className={s.links} aria-label="Main">
               {tabs.filter((t) => t.href !== "/profile").map((t) => <Link key={t.href} href={t.href} aria-current={current(t.href) ? "page" : undefined}>{t.label}</Link>)}
             </nav>

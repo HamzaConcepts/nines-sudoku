@@ -10,7 +10,10 @@ export const metadata: Metadata = {
   title: "Nines",
   description: "Sudoku with friends: solo, co-op and versus.",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg" },
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/favicon-32.png", type: "image/png", sizes: "32x32" }, { url: "/icon-192.png", type: "image/png", sizes: "192x192" }],
+    apple: "/apple-touch-icon.png",
+  },
   appleWebApp: { capable: true, title: "Nines", statusBarStyle: "default" },
 };
 
