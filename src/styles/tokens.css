@@ -9,6 +9,9 @@
   --t-fast: 90ms; --t-med: 180ms; --t-slow: 320ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Chaos card families: attacks share the mistake red, defence is quiet ink. */
+  --chaos-attack: var(--error);
+  --chaos-defence: var(--ink-muted);
   --shadow-sheet: 0 8px 24px rgba(0, 0, 0, 0.12);
   --margin: 16px;
   --touch: 48px;
@@ -50,6 +53,12 @@
   --badge-4: #9333EA;
   --badge-5: #A16207;
   --badge-6: #BE185D;
+  --chaos-boost: #A87F00;
+  --chaos-boost-soft: #F5EED3;
+  --chaos-ice: #E4F2FC;
+  --chaos-ice-line: #9CC7E8;
+  --chaos-ice-crack: #5E93BD;
+  --chaos-ink: #0E0C1F;
   color-scheme: light;
 }
 :root[data-palette="classic"] {
@@ -86,6 +95,12 @@
   --badge-4: #7E3AF2;
   --badge-5: #A16207;
   --badge-6: #BE185D;
+  --chaos-boost: #A87F00;
+  --chaos-boost-soft: #F5EED3;
+  --chaos-ice: #E4F2FC;
+  --chaos-ice-line: #9CC7E8;
+  --chaos-ice-crack: #5E93BD;
+  --chaos-ink: #0E0C1F;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -123,6 +138,12 @@
     --badge-4: #C49BFF;
     --badge-5: #FACC15;
     --badge-6: #F472B6;
+    --chaos-boost: #F5C542;
+    --chaos-boost-soft: #3B3415;
+    --chaos-ice: #22344A;
+    --chaos-ice-line: #4D7598;
+    --chaos-ice-crack: #A7CFEE;
+    --chaos-ink: #D9D4E8;
     color-scheme: dark;
   }
   :root:not([data-theme="light"])[data-palette="classic"] {
@@ -159,6 +180,12 @@
     --badge-4: #B794F6;
     --badge-5: #FACC15;
     --badge-6: #F472B6;
+    --chaos-boost: #F5C542;
+    --chaos-boost-soft: #3B3415;
+    --chaos-ice: #22344A;
+    --chaos-ice-line: #4D7598;
+    --chaos-ice-crack: #A7CFEE;
+    --chaos-ink: #D9D4E8;
     color-scheme: dark;
   }
 }
@@ -196,6 +223,12 @@
   --badge-4: #C49BFF;
   --badge-5: #FACC15;
   --badge-6: #F472B6;
+  --chaos-boost: #F5C542;
+  --chaos-boost-soft: #3B3415;
+  --chaos-ice: #22344A;
+  --chaos-ice-line: #4D7598;
+  --chaos-ice-crack: #A7CFEE;
+  --chaos-ink: #D9D4E8;
   color-scheme: dark;
 }
 :root[data-theme="dark"][data-palette="classic"] {
@@ -232,5 +265,11 @@
   --badge-4: #B794F6;
   --badge-5: #FACC15;
   --badge-6: #F472B6;
+  --chaos-boost: #F5C542;
+  --chaos-boost-soft: #3B3415;
+  --chaos-ice: #22344A;
+  --chaos-ice-line: #4D7598;
+  --chaos-ice-crack: #A7CFEE;
+  --chaos-ink: #D9D4E8;
   color-scheme: dark;
 }

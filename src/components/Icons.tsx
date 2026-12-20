@@ -19,5 +19,3 @@ export const ProfileIcon = () => <svg {...base}><circle cx="12" cy="8" r="3.6" /
 export const CopyIcon = () => <svg {...base}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" /></svg>;
 export const ShareIcon = () => <svg {...base}><path d="M12 15V3.5" /><path d="m7.5 8 4.5-4.5L16.5 8" /><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" /></svg>;
 export const SmileIcon = () => <svg {...base}><circle cx="12" cy="12" r="8.5" /><path d="M8.5 14.2c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2" /><path d="M9.2 9.6h.01M14.8 9.6h.01" strokeWidth={2.2} /></svg>;
-export const FogIcon = () => <svg {...base}><path d="M4 10h11M7 14h13M4 18h9" /><path d="M17 10h3" /><path d="M8 6h8" /></svg>;
-export const EyeIcon = () => <svg {...base}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></svg>;

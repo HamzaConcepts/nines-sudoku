@@ -93,6 +93,8 @@
 @media (min-width: 600px) and (max-width: 1023px) {
   .key { min-height: 56px; }
 }
+/* Chaos stacks a meter, a taller rival rail and the hand above the pad: give the board less height on phones. */
+.chaosBoard { width: min(100%, 560px, calc(100dvh - 400px)); }
 /* Phone landscape and desktop: board left, side panel right with a 3x3 pad. */
 @media (min-width: 1024px), (orientation: landscape) and (max-height: 600px) {
   .body { flex-direction: row; align-items: center; justify-content: center; gap: var(--s6); padding-bottom: 56px; }
@@ -156,20 +158,6 @@
   margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
   background: var(--error); color: #fff; vertical-align: 1px;
 }
-.held { margin-left: 6px; font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
-/* Chaos power-ups. */
-.powerups { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
-.powerBtn svg { width: 18px; height: 18px; }
-.powerBtn {
-  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 var(--s3);
-  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); color: var(--ink);
-  font: inherit; font-size: 14px; cursor: pointer;
-}
-.powerBtn span { font-size: 13px; color: var(--ink-muted); }
-.powerBtn:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); }
-.powerBtn:disabled { opacity: 0.5; cursor: default; }
-.powerHint { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--ink-muted); text-align: center; }
-.fogBanner { background: var(--surface); color: var(--ink); }
 
 /* End of a game: the result sits beside or under the finished board. */
 .results { display: flex; flex-direction: column; gap: var(--s3); animation: rise var(--t-slow) var(--ease-out) both; animation-delay: 300ms; }
@@ -182,3 +170,8 @@
 .standings td { padding: 6px 4px; border-top: 1px solid var(--rule); }
 .standings td:last-child, .standings td:nth-child(3) { text-align: right; }
 .standings .meRow td { font-weight: 700; }
+
+/* Chaos: hand beside the tools; the pad holds the Frost layer. */
+.chaosRow { display: flex; align-items: flex-end; gap: var(--s3); }
+.chaosRow > :last-child { flex: 1; min-width: 0; }
+.padWrap { position: relative; }

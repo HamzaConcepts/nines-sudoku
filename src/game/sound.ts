@@ -62,8 +62,6 @@ export const sfx = {
   /** Someone is down to their last few cells. */
   stretch: () => play([{ f: 440, dur: 0.14, vol: 0.05 }, { f: 440, at: 0.2, dur: 0.14, vol: 0.05 }, { f: 659, at: 0.4, dur: 0.24, vol: 0.06 }]),
   /** Chaos: you earned a power-up. */
-  powerup: () => play([{ f: 784, dur: 0.08 }, { f: 988, at: 0.07, dur: 0.08 }, { f: 1319, at: 0.14, dur: 0.2, vol: 0.06 }]),
   /** Chaos: a power-up was used on you. */
-  fog: () => play([{ f: 294, dur: 0.3, type: "triangle", vol: 0.05 }, { f: 220, at: 0.15, dur: 0.35, type: "triangle", vol: 0.04 }]),
   request: () => play([{ f: 880, dur: 0.12 }, { f: 1175, at: 0.12, dur: 0.2 }]),
 };

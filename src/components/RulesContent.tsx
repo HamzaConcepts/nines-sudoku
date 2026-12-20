@@ -104,10 +104,16 @@ export function RulesContent() {
       <section className="stack" id="chaos" style={{ scrollMarginTop: 72 }}>
         <h2>Chaos (2 to 5 players)</h2>
         <ul>
-          <li>A versus race with every Interactive hint, plus power-ups. All the versus rules above apply.</li>
-          <li>Each time you finish a 3×3 box you earn a random power-up. You can hold up to 3, and everyone sees how many you hold.</li>
-          <li><strong>Fog</strong> blurs the notes of everyone else still racing for 10 seconds.</li>
-          <li><strong>Peek</strong> shows you exactly how many cells each player has filled, for 6 seconds. The others are told you peeked.</li>
+          <li>A versus race with cards. All the versus rules above apply.</li>
+          <li><strong>Charge.</strong> Your meter has 9 segments. A correct digit adds 1, every third quick one in a row (each within 8 seconds) adds 1 more, and each row, column or box you finish adds 2. A mistake knocks off 2.</li>
+          <li><strong>Cards.</strong> A full meter deals two cards: keep one. You can hold 2. With a full hand the meter waits until you play one. Everyone sees how many cards you hold, never which.</li>
+          <li><strong>Ink</strong> splats the box a rival last filled. They wipe it off with three swipes, or it fades after 12 seconds.</li>
+          <li><strong>Frost</strong> freezes a rival's number pad for 6 seconds. Each tap on the ice takes half a second off.</li>
+          <li><strong>Fog</strong> hides a rival's pencil notes for 10 seconds. Digits stay clear.</li>
+          <li><strong>Lantern</strong> lights every cell in your box where a digit you pick can still go.</li>
+          <li><strong>Spyglass</strong> shows how many cells each rival has left, for 6 seconds. They see that you looked.</li>
+          <li><strong>Mirror</strong> bounces the next Ink or Frost back at whoever threw it, even one already in the air. It lasts 45 seconds. Fog goes through it.</li>
+          <li>Attacks take 1.5 seconds to land, and the target sees them coming. With two or more rivals, tap a card and then the rival you want.</li>
         </ul>
       </section>
 

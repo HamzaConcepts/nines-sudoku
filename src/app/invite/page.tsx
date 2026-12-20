@@ -40,7 +40,7 @@ function Invite() {
   const max = 4;
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < max ? [...p, id] : p));
 
-  // Chaos is versus with power-ups: same race rules.
+  // Chaos is versus with cards: same race rules.
   const race = c.mode !== "coop";
   const send = async () => {
     setBusy(true); setErr("");
@@ -48,7 +48,7 @@ function Invite() {
       friend_ids: picked, mode: race ? "versus" : "coop", difficulty: c.difficulty,
       mistake_limit: race ? c.versusMistakes : c.coopMistakes,
       time_limit_min: c.mode === "coop" && c.timeLimit ? c.timeLimit : null,
-      interactive: c.mode === "chaos" || (c.mode === "versus" && c.interactive),
+      interactive: c.mode === "versus" && c.interactive,
       chaos: c.mode === "chaos",
     });
     setBusy(false);
@@ -110,7 +110,7 @@ function Invite() {
         </div>
         <p className="muted" style={{ fontSize: 14 }}>
           {c.mode === "versus" ? "Same puzzle, your own boards. First correct board wins."
-            : c.mode === "chaos" ? "A race with power-ups: finish a box to earn fog or peek."
+            : c.mode === "chaos" ? "A race with cards. Solve to charge your meter, then throw Ink, Frost or Fog at rivals."
             : "One shared board. Solve it together."}{" "}
           <button type="button" className="link-btn" onClick={() => usePanel.getState().show("rules")}>How it works</button>
         </p>

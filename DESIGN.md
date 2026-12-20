@@ -37,6 +37,11 @@ first.
 | `--lvl-*` | A small dot or left bar next to a level name | Button fills, card borders |
 | `--badge-*` | Player badges only (letters are `--badge-ink`) | |
 | `--track` | Empty part of a progress bar | |
+| `--chaos-attack` (= `--error`) | Chaos attack cards (Ink, Frost, Fog), aim ring, incoming warning | Anything outside Chaos |
+| `--chaos-boost` / `--chaos-boost-soft` | Chaos boost cards (Lantern, Spyglass), lit cells (ring, pale fill), gold charge segments. Gold, kept clearly apart from `--p2`…`--p5` | Selection (that is `--selected`); never a filled yellow cell |
+| `--chaos-defence` (= `--ink-muted`) | Chaos Mirror card and the shield on an avatar | |
+| `--chaos-ice` / `-line` / `-crack` | Frost on the number pad, its cracks and shards | |
+| `--chaos-ink` | The Ink splat: near-black on light, pale on dark, so it always hides the digits | |
 
 One primary (filled `--brand`) button per screen. Everything else is outlined or text.
 
@@ -70,7 +75,8 @@ One primary (filled `--brand`) button per screen. Everything else is outlined or
 - **Badge** `Badge`: a player's initial on their badge colour, letters in `--badge-ink`.
 - **Toast**: ink background, below the header, one action at most plus a close.
 - **Player strip**: one row per player. 1-3 players: name row + bar. 4-5 players, or 3+ on a
-  phone with Interactive or Chaos: compact single-line rows.
+  phone with Interactive or Chaos: compact single-line rows. Chaos: the rival rail replaces it
+  (see Chaos).
 - **Icons**: 24 px, 1.5 px stroke, round caps (`src/components/Icons.tsx`). Draw a new icon in
   the same style; never use emoji as an icon (emoji are fine as reactions, which are messages).
 
@@ -103,7 +109,7 @@ scale, no hover shadows.
 
 Short synthesized tones (`src/game/sound.ts`), each mapped to one event. A new event gets
 a new sound only if a player would act on hearing it. Haptics only for mistakes, the
-final stretch and solving.
+final stretch, solving, and a Chaos attack landing on you (you must act on it).
 
 ## Building Chaos (or any new feature) on this system
 
@@ -121,3 +127,47 @@ On phones (under 600 px) Nines behaves like an app, not a web page.
 - Anything extra goes in a **Panel** (`src/components/Panel.tsx`): it slides in from the right and closes with a swipe right, a tap outside, Esc or the back arrow. Settings, Inbox and How to play are app-wide panels (`usePanel`); screens open their own for secondary content (match options on Invite, head to head on Profile).
 - On wider screens the same content shows inline; use `.phone-only` and `.phone-hide` to switch.
 - Game screens are full height already: board, then the race line, then tools and pad. New in-game info on phones goes in a Panel, never below the pad.
+
+## Chaos
+
+Versus with cards. Built to the rules above; this section is its spec. Code:
+`src/components/chaos/`, `src/game/chaos.ts`, `src/game/chaosSound.ts`. The server owns every
+card and effect (`pick_card`, `play_card`, `fight_effect`); the screen only animates what the
+server said.
+
+**Layout.** The rival rail replaces the player strip: one avatar per rival (badge colour,
+progress ring in their `--pN`, strikes as small squares, card count as small brand tabs).
+Under the board: the charge meter. Beside the tools: your hand of 2 cards.
+
+**Charge meter.** 9 segments in a row, `--track` when empty, `--brand` when filled, the
+segment from a streak or a finished unit in `--chaos-boost`. Correct digit +1 (segment pops
+in, rising tick), every 3rd in a streak +1 more (gold), each finished row/column/box +2,
+mistake −2 (segments crack and fall). Full: the meter flashes once and a draw opens.
+
+**Draw.** Two face-down cards rise from the meter and flip (`--t-slow`). Pick one; the other
+flips away. It flies into your hand. A full hand skips the draw and keeps the charge.
+
+**Cards.** `--radius`, face tinted 10% of the family colour, 2 px border and lip in the family colour, 24 px icon
+(1.5 stroke) over the name. States: idle (lip), available to play (lifts 8 px when selected),
+spent (flies away), disabled (40% when you are frozen or done).
+
+| Card | Family | Does | Lasts | Sound |
+| --- | --- | --- | --- | --- |
+| Ink | attack | Splat on the target's box with their last correct digit. 3 swipes wipe it | 12 s | splat / squeegee |
+| Frost | attack | Ice over their pad; each tap chips 0.5 s off | 6 s | freeze / chip / shatter |
+| Fog | attack | Hides their notes (digits stay) | 10 s | fog in / out |
+| Lantern | boost | Tap a digit: every cell in your box where it can still go lights up | 8 s | strike |
+| Spyglass | boost | Shows every rival's cells left; they see a glint and are told | 6 s | lens |
+| Mirror | defence | Bounces the next Ink or Frost back; also turns around one already in the air | 45 s | mirror up / ting |
+
+**Playing an attack.** Tap the card, then a rival (dashed `--chaos-attack` ring on each;
+with one rival left it goes straight there). A round token in the family colour, with a
+2 px paper border and no shadow, arcs from you to them. The target hears the warning and
+sees the token fall from the attacker for 1.5 s, so they always know who and what before it
+lands. Fog cannot be mirrored.
+
+**Motion.** Flights use `fly()` (arc, ease-out). Effect arrivals use `--t-slow`. Pops use
+`--ease-spring`. Under reduced motion tokens jump and effects appear in place.
+
+**Words.** Every effect is also announced in the note line and to screen readers
+("Sara froze your pad. Tap the ice to chip it.").
