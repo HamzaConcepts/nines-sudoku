@@ -316,6 +316,7 @@ begin
         values (mid, card, them.user_id, me.user_id, coalesce(tbox, 4), now() + interval '1 second',
                 now() + interval '1 second' + private.card_ms(card) * interval '1 millisecond', true)
         returning id into eid;
+      bounced := 1;
       perform private.chaos_send(mid, jsonb_build_object('type', 'bounced', 'effect', eid, 'by', them.user_id));
     else
       insert into public.match_effects (match_id, kind, from_id, target_id, box, lands_at, ends_at)

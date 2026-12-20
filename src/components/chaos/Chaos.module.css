@@ -1,0 +1,159 @@
+/* Chaos: see DESIGN.md, "Chaos". Flat fills, no glows; motion only when state changes. */
+
+/* Rival rail */
+.rail { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s1); }
+.divider { align-self: center; width: 1px; height: 44px; background: var(--rule); flex: none; }
+.av {
+  position: relative; flex: 0 1 72px; min-width: 56px; padding: 0; border: 0; background: none; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; gap: 1px; border-radius: var(--radius); cursor: default;
+}
+.av:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.ringWrap { position: relative; width: 60px; height: 60px; }
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.trk { fill: none; stroke: var(--track); stroke-width: 3.5; }
+.prg { fill: none; stroke-width: 3.5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 32px 32px; transition: stroke-dashoffset var(--t-slow) var(--ease-out); }
+.hex { fill: none; stroke: var(--chaos-defence); stroke-width: 2; stroke-dasharray: 200; stroke-dashoffset: 200; opacity: 0; transform-origin: 32px 32px; transition: stroke-dashoffset var(--t-slow) var(--ease-out), opacity var(--t-med); }
+.shield .hex { stroke-dashoffset: 0; opacity: 1; }
+.fade .hex { opacity: 0.35; }
+.break .hex { animation: hexBreak 450ms var(--ease-out) forwards; }
+@keyframes hexBreak { 0% { opacity: 1; transform: scale(1); } 40% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.35); } }
+.face { position: absolute; inset: 11px; display: grid; place-items: center; }
+.face :global(.badge) { width: 38px !important; height: 38px !important; }
+.left {
+  position: absolute; inset: 10px; border-radius: 50%; background: var(--paper); display: grid; place-content: center; text-align: center;
+  font-size: 12px; line-height: 1; font-weight: 600; color: var(--ink-muted); opacity: 0; transform: scale(0.6);
+  transition: opacity var(--t-med), transform var(--t-med) var(--ease-spring);
+}
+.left b { display: block; font-size: 17px; color: var(--ink); }
+.leftOn { opacity: 1; transform: none; }
+.hitBadge {
+  position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  color: #fff; background: var(--chaos-attack); border: 2px solid var(--paper); animation: pop var(--t-med) var(--ease-spring);
+}
+.reaction { position: absolute; top: -6px; right: -10px; font-size: 20px; line-height: 1; animation: pop var(--t-med) var(--ease-spring); }
+.nm { font-size: 13px; font-weight: 600; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.under { display: flex; align-items: center; gap: 3px; height: 12px; }
+.strikes { display: inline-flex; gap: 2px; margin-right: 2px; border-radius: 3px; }
+.strike { width: 7px; height: 7px; border-radius: 2px; border: 1.5px solid var(--rule); }
+.strikeOn { background: var(--error); border-color: var(--error); }
+.strikesFlash { animation: strikeFlash 600ms var(--ease-out); }
+@keyframes strikeFlash { 0%, 40% { box-shadow: 0 0 0 3px var(--error); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.mini { width: 8px; height: 11px; border-radius: 2px; background: var(--brand); animation: pop var(--t-med) var(--ease-spring); }
+.out { opacity: 0.5; }
+/* Aiming: a dashed ring that turns to see-through solid on the one you point at. */
+.aim { cursor: crosshair; }
+.aim .ringWrap::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px dashed var(--chaos-attack); animation: spin 4s linear infinite; }
+@media (hover: hover) { .aim:hover .ringWrap::after { border-style: solid; animation: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* An attack is coming from this rival. */
+.threat .ringWrap::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid var(--chaos-attack); animation: threat 500ms ease-in-out infinite alternate; }
+@keyframes threat { from { transform: scale(1); opacity: 1; } to { transform: scale(1.12); opacity: 0.3; } }
+/* This rival used Spyglass on you. */
+.glint .ringWrap::before {
+  content: ""; position: absolute; top: 0; right: 2px; width: 14px; height: 14px;
+  background: conic-gradient(from 0deg, transparent 0 40deg, var(--chaos-boost) 40deg 50deg, transparent 50deg 130deg, var(--chaos-boost) 130deg 140deg, transparent 140deg 220deg, var(--chaos-boost) 220deg 230deg, transparent 230deg 310deg, var(--chaos-boost) 310deg 320deg, transparent 320deg);
+  border-radius: 50%; animation: glint 900ms var(--ease-out) 2;
+}
+@keyframes glint { 0% { transform: scale(0) rotate(0); } 40% { transform: scale(1.4) rotate(45deg); } 100% { transform: scale(0) rotate(90deg); } }
+
+/* Charge meter */
+.meter { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: var(--s1); height: 10px; margin-top: var(--s2); }
+.seg { border-radius: 3px; background: var(--track); transition: background var(--t-fast); }
+.segOn { background: var(--you); animation: segIn var(--t-med) var(--ease-spring); }
+@keyframes segIn { from { transform: scaleY(2.2); } }
+.meter :global(.crack) { animation: crack 450ms ease-in forwards; }
+@keyframes crack { 20% { transform: rotate(-6deg) translateY(-2px); } 100% { transform: rotate(14deg) translateY(16px); opacity: 0; } }
+.full .seg { animation: full 1.4s ease-in-out infinite; }
+@keyframes full { 50% { background: var(--brand); } }
+.meter:global(.flash) .seg { animation: mflash 400ms var(--ease-out); }
+@keyframes mflash { from { background: var(--brand); transform: scaleY(1.6); } }
+
+/* Hand */
+.hand { display: flex; gap: var(--s2); flex: none; }
+.slot { position: relative; width: 56px; height: 64px; border-radius: var(--radius); border: 1.5px dashed var(--rule); }
+.card {
+  position: absolute; inset: -1.5px; padding: 0; border-radius: var(--radius); cursor: pointer;
+  border: 2px solid var(--fam); background: color-mix(in srgb, var(--fam) 10%, var(--paper)); color: var(--fam);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  box-shadow: 0 2px 0 var(--fam); transition: transform var(--t-fast), box-shadow var(--t-fast);
+  animation: cardIn var(--t-slow) var(--ease-spring);
+}
+.card b { font-size: 12px; line-height: 14px; color: var(--ink); }
+.card:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 var(--fam); }
+.card:disabled { opacity: 0.5; cursor: default; }
+.card.up { transform: translateY(-8px); box-shadow: 0 2px 0 var(--fam); }
+@keyframes cardIn { from { transform: scale(0.5); opacity: 0; } }
+.attack { --fam: var(--chaos-attack); }
+.boost { --fam: var(--chaos-boost); }
+.defence { --fam: var(--chaos-defence); }
+
+/* Over the board */
+.layer {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); grid-template-rows: repeat(9, minmax(0, 1fr)); padding: 2px;
+}
+.lit { position: relative; box-shadow: inset 0 0 0 3px var(--chaos-boost); background: color-mix(in srgb, var(--chaos-boost-soft) 70%, transparent); animation: lit 8s linear forwards; }
+@keyframes lit { 0% { opacity: 0; } 5% { opacity: 1; } 12% { opacity: 0.6; } 19% { opacity: 1; } 85% { opacity: 0.8; } 100% { opacity: 0; } }
+.haze {
+  position: absolute; inset: 0; pointer-events: none; transition: opacity 1s linear; animation: fogIn 650ms var(--ease-out);
+  background:
+    radial-gradient(40% 30% at 20% 30%, color-mix(in srgb, var(--ink-muted) 32%, transparent), transparent 70%),
+    radial-gradient(45% 35% at 72% 25%, color-mix(in srgb, var(--ink-muted) 28%, transparent), transparent 70%),
+    radial-gradient(50% 35% at 35% 75%, color-mix(in srgb, var(--ink-muted) 28%, transparent), transparent 70%),
+    radial-gradient(40% 30% at 80% 75%, color-mix(in srgb, var(--ink-muted) 32%, transparent), transparent 70%),
+    color-mix(in srgb, var(--ink-muted) 10%, transparent);
+}
+@keyframes fogIn { from { transform: translateX(-40%); opacity: 0; } }
+.inkArea { position: relative; pointer-events: none; }
+.ink { position: absolute; inset: -22px; width: calc(100% + 44px); height: calc(100% + 44px); pointer-events: auto; touch-action: none; cursor: grab; animation: splat 300ms cubic-bezier(.2, 1, .4, 1); }
+@keyframes splat { 0% { transform: scale(0.25); opacity: 0.6; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: none; } }
+
+/* The draw */
+.tray {
+  position: absolute; inset: 0; pointer-events: auto; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3);
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
+}
+.trayTitle { font-family: var(--font-serif); font-weight: 600; font-size: 22px; line-height: 28px; }
+.trayRow { display: flex; gap: var(--s4); }
+.dc { width: 124px; height: 156px; padding: 0; border: 0; background: none; perspective: 700px; cursor: pointer; animation: rise var(--t-slow) var(--ease-spring) backwards; }
+@keyframes rise { from { transform: translateY(120px) scale(0.6); opacity: 0; } }
+.dcIn { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 380ms var(--ease-spring); }
+.flipped .dcIn { transform: rotateY(180deg); }
+.dc:active:not(:disabled) .dcIn { transform: rotateY(180deg) translateY(2px); }
+.dcBack, .dcFace { position: absolute; inset: 0; border-radius: 10px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.dcBack {
+  background-color: var(--brand); box-shadow: inset 0 0 0 6px var(--brand), inset 0 0 0 7.5px color-mix(in srgb, var(--brand-ink) 45%, transparent);
+  background-image:
+    linear-gradient(90deg, transparent 32.6%, color-mix(in srgb, var(--brand-ink) 22%, transparent) 33% 34%, transparent 34.4% 65.6%, color-mix(in srgb, var(--brand-ink) 22%, transparent) 66% 67%, transparent 67.4%),
+    linear-gradient(0deg, transparent 32.6%, color-mix(in srgb, var(--brand-ink) 22%, transparent) 33% 34%, transparent 34.4% 65.6%, color-mix(in srgb, var(--brand-ink) 22%, transparent) 66% 67%, transparent 67.4%);
+}
+.dcFace {
+  transform: rotateY(180deg); border: 2px solid var(--fam); background: color-mix(in srgb, var(--fam) 8%, var(--paper)); color: var(--fam);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: var(--s3); text-align: center; box-shadow: 0 2px 0 var(--fam);
+}
+.dcFace i { font-style: normal; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.dcFace b { font-size: 16px; color: var(--ink); }
+.dcFace span { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.gone { transition: transform var(--t-slow) ease-in, opacity var(--t-slow); transform: translateX(60px) rotate(8deg); opacity: 0; }
+.keep { visibility: hidden; }
+
+/* Frost over the pad */
+.frost {
+  position: absolute; inset: -4px; z-index: 2; padding: 0; border: 0; border-radius: var(--radius); cursor: pointer; overflow: hidden;
+  background: var(--chaos-ice); box-shadow: inset 0 0 0 2px var(--chaos-ice-line);
+  animation: freeze var(--t-slow) var(--ease-out);
+}
+@keyframes freeze { from { clip-path: circle(0% at 50% 0%); } to { clip-path: circle(150% at 50% 0%); } }
+.frost svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.crystal { fill: none; stroke: var(--chaos-ice-line); stroke-width: 1.5; }
+.crack { fill: none; stroke: var(--chaos-ice-crack); stroke-width: 1.2; }
+.frostLabel { position: relative; font-weight: 600; font-size: 14px; color: var(--ink); }
+.shards { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.shard { position: absolute; width: 18px; height: 16px; background: var(--chaos-ice); box-shadow: inset 0 0 0 1px var(--chaos-ice-line); clip-path: polygon(20% 0, 100% 30%, 70% 100%, 0 70%); animation: fall 700ms cubic-bezier(.4, 0, 1, 1) forwards; }
+@keyframes fall { to { transform: translate(var(--dx), 90px) rotate(var(--rot)); opacity: 0; } }
+
+@keyframes pop { from { transform: scale(0.3); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ring *, .card, .seg, .dc, .dcIn, .ink, .haze, .frost, .shard, .aim .ringWrap::after, .threat .ringWrap::before { animation: none !important; transition: none !important; }
+}

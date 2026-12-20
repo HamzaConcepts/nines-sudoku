@@ -518,7 +518,7 @@ begin
   perform pg_temp.expect_error(format('select public.play_card(%L, 0, %L)', mid, sara), 'target_invalid');
   -- Hamza's Mirror is up: Ink comes back at Sara.
   r := public.play_card(mid, 0, hamza);
-  assert jsonb_array_length(r->'hand') = 1 and r->'hand'->>0 = 'frost';
+  assert jsonb_array_length(r->'hand') = 1 and r->'hand'->>0 = 'frost' and (r->>'bounced')::int = 1;
   reset role;
   assert (select target_id = sara and from_id = hamza and reflected from public.match_effects where id = (r->>'effect')::bigint), 'ink bounced';
   assert (select mirror_until is null from public.match_players where match_id = mid and user_id = hamza), 'mirror breaks';

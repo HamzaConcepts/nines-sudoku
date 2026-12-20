@@ -5,7 +5,11 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Board, Cursor } from "@/components/Board";
 import { Clock, formatTime, MistakeCounter, NumberPad, ToolBar } from "@/components/Controls";
 import s from "@/components/Game.module.css";
-import { BackIcon, EyeIcon, FlagIcon, FogIcon, PauseIcon } from "@/components/Icons";
+import { BackIcon, FlagIcon, PauseIcon } from "@/components/Icons";
+import { BoardLayer, ChargeMeter, FrostLayer, Hand, RivalRail } from "@/components/chaos/Chaos";
+import { useChaos } from "@/components/chaos/useChaos";
+import type { ChaosPublic, ChaosSelf } from "@/game/chaos";
+import { chaosSfx } from "@/game/chaosSound";
 import { Sheet } from "@/components/Sheet";
 import { buzz, useWakeLock } from "@/game/qol";
 import { Badge } from "@/components/Badge";
@@ -24,7 +28,7 @@ import { modeName } from "@/game/modes";
 interface Player {
   user_id: string; username: string; badge_colour: number; colour: number;
   correct_cells: number; mistakes: number; finished_ms: number | null; outcome: string | null; pauses_used: number; last_seq: number;
-  streak?: number; powerup_count?: number; powerups?: string[];
+  streak?: number;
 }
 interface MatchRow {
   id: string; mode: "versus" | "coop"; difficulty: string; mistake_limit: number; time_limit_min: number | null;
@@ -34,14 +38,12 @@ interface MatchRow {
 }
 /** Interactive versus: what we last heard about an opponent. Times are local Date.now(). */
 interface Cue { box?: number; boxAt?: number; streak?: number; streakAt?: number; milestone?: string; milestoneAt?: number }
-type Powerup = "fog" | "peek";
 const GHOST_MS = 10000;   // the box glow fades this long after their last move
 const STREAK_MS = 12000;  // matches private.streak_gap_ms() on the server
 const FLAME_AT = 3;       // quick correct moves in a row that light the flame
 const STRETCH = 10;       // final stretch: fewer than this many cells left
-const PEEK_MS = 6000;
 interface Move { user_id: string; seq: number; cell: number; digit: number; correct: boolean }
-interface MatchState { match: MatchRow; now: string; server_ms: number; players: Player[]; moves: Move[]; solution: string | null }
+interface MatchState { match: MatchRow; now: string; server_ms: number; players: Player[]; moves: Move[]; solution: string | null; chaos?: ChaosPublic & { me: ChaosSelf } }
 
 const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
 
@@ -76,13 +78,20 @@ export default function MatchGame() {
   const [reactions, setReactions] = useState<Record<string, { emoji: string; at: number }>>({});
   const [flash, setFlash] = useState<Record<string, number>>({});
   const [cues, setCues] = useState<Record<string, Cue>>({});
-  const [fog, setFog] = useState<{ until: number; by: string }>({ until: 0, by: "" });
-  const [peek, setPeek] = useState<{ at: number; cells: Record<string, number> } | null>(null);
-  const [usingPowerup, setUsingPowerup] = useState(false);
   const stretchSeen = useRef<Set<string>>(new Set());
   // The latest state, for realtime handlers that only need to read it (names, who is out).
   const stRef = useRef<MatchState | null>(null);
   stRef.current = st;
+  const chaos = useChaos({
+    enabled: Boolean(st?.match.chaos),
+    matchId: id, me, sb,
+    nameOf: (uid) => stRef.current?.players.find((pl) => pl.user_id === uid)?.username ?? "Someone",
+    rivals: (st?.players ?? []).filter((p) => p.user_id !== me && !p.outcome).map((p) => p.user_id),
+    say: (t) => { setNote(t); if (t) setAnnounce(t); },
+  });
+  const chaosLoad = chaos.load;
+  const chaosIngest = chaos.ingest;
+  const chaosAfterMove = chaos.afterMove;
   const lastReact = useRef(0);
   const lastCursor = useRef(0);
   const prevMistakes = useRef<Record<string, number>>({});
@@ -118,7 +127,8 @@ export default function MatchGame() {
     const mine = d.players.find((p) => p.user_id === me);
     if (mine && queue.current.length === 0) seq.current = Math.max(seq.current, mine.last_seq);
     setBoard((prev) => rebuild(d, me, prev));
-  }, [id, me, sb]);
+    if (d.chaos) chaosLoad(d.chaos);
+  }, [id, me, sb, chaosLoad]);
 
   useEffect(() => { if (me) void load(); }, [me, load]);
 
@@ -144,6 +154,12 @@ export default function MatchGame() {
         sb.from("matches").select("status, paused_at, team_correct, team_mistakes").eq("id", id).maybeSingle(),
       ]);
       if (m && (m.status !== "playing" || Boolean(m.paused_at) !== Boolean(st.match.paused_at))) { void load(); return; }
+      // Chaos: effects and card counts are state, so a missed broadcast heals here.
+      if (st.match.chaos) {
+        const { data: cs } = await sb.rpc("match_state", { match_id: id });
+        const c = (cs as MatchState | null)?.chaos;
+        if (c) chaosIngest(c);
+      }
       if (!players) return;
       setSt((x) => x && ({
         ...x,
@@ -157,7 +173,7 @@ export default function MatchGame() {
     }, 3000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [st?.match.status, st?.match.paused_at, id, sb, load]);
+  }, [st?.match.status, st?.match.paused_at, id, sb, load, chaosIngest]);
 
   // Someone else's mistake: a sound, a red flash on their strikes, and a note.
   useEffect(() => {
@@ -226,8 +242,6 @@ export default function MatchGame() {
     let cancelled = false;
     let wasDown = false;
     const nameOf = (uid: string) => stRef.current?.players.find((pl) => pl.user_id === uid)?.username ?? "Someone";
-    const bumpPowerups = (uid: string, n: number | ((was: number) => number)) =>
-      setSt((x) => x && ({ ...x, players: x.players.map((pl) => (pl.user_id === uid ? { ...pl, powerup_count: typeof n === "number" ? n : n(pl.powerup_count ?? 0) } : pl)) }));
     (async () => {
       await sb.realtime.setAuth();
       if (cancelled) return;
@@ -264,28 +278,7 @@ export default function MatchGame() {
         setCues((c) => ({ ...c, [p.user_id]: { ...c[p.user_id], milestone: what, milestoneAt: Date.now() } }));
         setAnnounce(`${nameOf(p.user_id)} finished ${what}`);
       });
-      ch.on("broadcast", { event: "powerup_earned" }, ({ payload }) => {
-        const p = payload as { user_id: string; count: number };
-        if (p.user_id !== me) setNote(`${nameOf(p.user_id)} earned a power-up`);
-        bumpPowerups(p.user_id, p.count);
-      });
-      ch.on("broadcast", { event: "fog" }, ({ payload }) => {
-        const p = payload as { from: string; ms: number };
-        const mine = stRef.current?.players.find((pl) => pl.user_id === me);
-        if (p.from !== me && !mine?.outcome) {
-          sfx.fog();
-          setFog({ until: Date.now() + Math.min(15000, p.ms || 10000), by: nameOf(p.from) });
-          setNote(`${nameOf(p.from)} fogged your notes`);
-          setAnnounce(`${nameOf(p.from)} fogged your notes for 10 seconds`);
-        }
-        if (p.from !== me) bumpPowerups(p.from, (n) => Math.max(0, n - 1));
-      });
-      ch.on("broadcast", { event: "peeked" }, ({ payload }) => {
-        const p = payload as { from: string };
-        if (p.from === me) return;
-        setNote(`${nameOf(p.from)} peeked at everyone's progress`);
-        bumpPowerups(p.from, (n) => Math.max(0, n - 1));
-      });
+      ch.on("broadcast", { event: "chaos" }, ({ payload }) => chaosIngest(payload as ChaosPublic));
       // Players talk to each other on a separate topic; only the server sends on match:<id>.
       chat = sb.channel(`match:${id}:chat`, { config: { private: true, broadcast: { self: false } } });
       chat.on("broadcast", { event: "react" }, ({ payload }) => {
@@ -339,7 +332,7 @@ export default function MatchGame() {
       if (ch) void sb.removeChannel(ch);
       if (chat) void sb.removeChannel(chat);
     };
-  }, [id, me, sb, load]);
+  }, [id, me, sb, load, chaosIngest]);
 
   // Head-to-head once a 1-on-1 versus match ends.
   useEffect(() => {
@@ -426,7 +419,7 @@ export default function MatchGame() {
         seq.current = mySeq;
         queue.current.shift();
         setConnected(true);
-        const r = data as { correct: boolean; locked?: boolean; by?: string; digit?: number; mistakes: number; finished?: boolean; earned?: Powerup | null; powerups?: Powerup[] };
+        const r = data as { correct: boolean; locked?: boolean; by?: string; digit?: number; mistakes: number; finished?: boolean; units?: unknown[]; streak?: number; chaos?: ChaosSelf };
         if (r.locked) {
           setBoard((b) => {
             if (!b) return b;
@@ -456,15 +449,7 @@ export default function MatchGame() {
             return b;
           });
         }
-        if (r.earned && !r.finished) {
-          sfx.powerup();
-          setNote(`Box done. You earned ${r.earned === "fog" ? "Fog" : "Peek"}!`);
-          setAnnounce(`You earned the ${r.earned} power-up`);
-        }
-        if (r.powerups) {
-          const held = r.powerups;
-          setSt((x) => x && ({ ...x, players: x.players.map((p) => (p.user_id === me ? { ...p, powerups: held, powerup_count: held.length } : p)) }));
-        }
+        if (r.chaos && !r.finished) chaosAfterMove(mv.cell, r.chaos, Boolean(r.correct && ((r.units?.length ?? 0) > 0 || (r.streak ?? 0) % 3 === 0)));
         setSt((x) => {
           if (!x) return x;
           if (x.match.mode === "coop") return { ...x, match: { ...x.match, team_mistakes: r.mistakes, team_correct: x.match.team_correct + (r.correct ? 1 : 0) } };
@@ -475,13 +460,17 @@ export default function MatchGame() {
     } finally {
       sending.current = false;
     }
-  }, [id, sb, load, me, match]);
+  }, [id, sb, load, me, match, chaosAfterMove]);
 
   const [activeDigit, pressDigit] = useActiveDigit(board, settings.highlightSame);
 
   const onDigit = useCallback((d: number, forceNote = false) => {
     if (board && canPlay) pressDigit(d);
     if (!board || !canPlay) return;
+    if (match?.chaos && !finished) {
+      if (chaos.picking !== null) { chaos.lantern(d, board.values, (c) => Boolean(board.givens[c]) || board.check[c] === "correct", board.selected); return; }
+      if (!(board.notesMode || forceNote) && chaos.active(me, "frost", Date.now())) { chaosSfx.chip(); setNote("Your pad is frozen. Tap the ice to chip it."); return; }
+    }
     setNote("");
     if (board.notesMode || forceNote) { const n = M.toggleNote(board, d, true); if (n) { setBoard(n); sfx.note(); } return; }
     const cell = board.selected;
@@ -495,7 +484,7 @@ export default function MatchGame() {
     sfx.tap();
     queue.current.push({ cell, digit: d });
     void pump();
-  }, [board, canPlay, settings.autoClean, me, pump, finishAnyway, solution]);
+  }, [board, canPlay, settings.autoClean, me, pump, finishAnyway, solution, match?.chaos, finished, chaos]);
 
   const select = useCallback((c: number) => {
     setBoard((b) => (b ? { ...b, selected: c } : b));
@@ -556,22 +545,6 @@ export default function MatchGame() {
     if (error) setNote(errorText(error)); else router.push(`/lobby/${data}`);
   };
 
-  const spendPowerup = async (kind: Powerup) => {
-    if (usingPowerup) return;
-    setUsingPowerup(true);
-    const { data, error } = await sb.rpc("use_powerup", { match_id: id, kind });
-    setUsingPowerup(false);
-    if (error) { setNote(errorText(error)); void load(); return; }
-    const r = data as { powerups: Powerup[]; peek?: { user_id: string; correct_cells: number }[] };
-    setSt((x) => x && ({ ...x, players: x.players.map((p) => (p.user_id === me ? { ...p, powerups: r.powerups, powerup_count: r.powerups.length } : p)) }));
-    if (kind === "fog") { sfx.reaction(); setNote(others.filter((p) => !p.outcome).length > 1 ? "Fog sent. Everyone's notes are blurred for 10 seconds." : "Fog sent. Their notes are blurred for 10 seconds."); }
-    else {
-      sfx.reaction();
-      setPeek({ at: Date.now(), cells: Object.fromEntries((r.peek ?? []).map((p) => [p.user_id, p.correct_cells])) });
-      setAnnounce((r.peek ?? []).map((p) => `${st.players.find((x) => x.user_id === p.user_id)?.username}: ${match.empty_cells - p.correct_cells} cells left`).join(". "));
-    }
-  };
-
   let cover: React.ReactNode = null;
   if (countdown > 0 && !finished) {
     cover = (<><p className="overline">Starting in</p><p style={{ fontSize: 64, lineHeight: 1, fontWeight: 600 }} className="tabular" aria-live="assertive">{countdown}</p></>);
@@ -586,12 +559,11 @@ export default function MatchGame() {
 
   // Interactive cues for the opponents' rows and the board.
   const recent = (at: number | undefined, ms: number) => at !== undefined && now - at < ms;
-  const peeking = Boolean(peek && now - peek.at < PEEK_MS);
   const live = Boolean(match.interactive && !finished);
   const ghosts = live ? others.filter((p) => !p.outcome && cues[p.user_id]?.box !== undefined && recent(cues[p.user_id].boxAt, GHOST_MS))
     .map((p) => ({ box: cues[p.user_id].box!, colour: seatColour(p.user_id) })) : [];
-  const fogged = fog.until > now && !finished;
-  const myPowerups = (meP?.powerups ?? []) as Powerup[];
+  const isChaos = Boolean(match.chaos);
+  const chaosLive = isChaos && !finished && countdown <= 0;
   const cueText = (p: Player) => {
     const c = cues[p.user_id];
     if (!c?.milestone) return "Warming up";
@@ -639,9 +611,11 @@ export default function MatchGame() {
             sweepCells={sweep}
             largeDigits={settings.largeDigits}
             ghosts={ghosts}
-            fogNotes={fogged}
+            fogNotes={chaosLive && Boolean(chaos.active(me, "fog", now))}
             cover={cover}
           />
+          {chaosLive && <BoardLayer chaos={chaos} me={me} now={now} onSelect={select} />}
+          {isChaos && !showResults && <ChargeMeter chaos={chaos} />}
           {reactOpen && !finished ? (
             <div className={s.reactions} role="group" aria-label="Send a reaction">
               {REACTIONS.map((r) => (
@@ -653,21 +627,24 @@ export default function MatchGame() {
         <div className={s.side}>
           {showResults && <Results st={st} me={me} h2h={h2h} onRematch={rematch} onHome={() => router.push("/")} offerFrom={offerFrom} rematching={rematching}
             onFinish={versus && meP?.outcome !== "won" ? () => setFinishAnyway(true) : undefined} />}
+          {isChaos ? (
+            <RivalRail players={st.players} me={me} total={match.empty_cells} limit={match.mistake_limit} now={now} finished={finished}
+              seat={(uid) => seatColour(uid)} chaos={chaos} reactions={reactions} flash={flash} />
+          ) : (
           <div className={s.strip} aria-label="Players">
             {versus ? (
               <>
                 {[...(meP ? [meP] : []), ...others].map((p) => {
                   const them = p.user_id !== me;
-                  // Interactive: opponents' exact progress stays hidden (a peek shows it for a moment).
-                  const hide = live && them && !(peeking && peek!.cells[p.user_id] !== undefined);
+                  // Interactive: opponents' exact progress stays hidden.
+                  const hide = live && them;
                   return (
                   <PlayerBar key={p.user_id} name={p.user_id === me ? "You" : p.username} badge={p.username} colour={p.badge_colour} fill={seatColour(p.user_id)}
-                    value={peeking && them && peek!.cells[p.user_id] !== undefined ? peek!.cells[p.user_id] : p.correct_cells}
+                    value={p.correct_cells}
                     total={match.empty_cells} mistakes={p.mistakes} limit={match.mistake_limit} compact={st.players.length >= 3}
-                    hidden={hide} cue={hide ? cueText(p) : undefined} peeked={live && them && !hide}
+                    hidden={hide} cue={hide ? cueText(p) : undefined}
                     flame={live && !p.outcome && them && (p.streak ?? 0) >= FLAME_AT && recent(cues[p.user_id]?.streakAt, STREAK_MS)}
                     stretch={live && !p.outcome && match.empty_cells - p.correct_cells < STRETCH}
-                    powerups={match.chaos && them && !p.outcome ? p.powerup_count ?? 0 : 0}
                     status={!finished && p.outcome === "left" ? "left" : !finished && p.outcome === "lost" ? "out" : undefined}
                     flash={Boolean(flash[p.user_id] && now - flash[p.user_id] < 1200)} reaction={reactions[p.user_id] && now - reactions[p.user_id].at < 3000 ? reactions[p.user_id].emoji : undefined} />
                   );
@@ -691,26 +668,23 @@ export default function MatchGame() {
               </>
             )}
           </div>
-          {fogged && <div className={`${s.banner} ${s.fogBanner}`} role="status">{fog.by} fogged your notes. They clear in {Math.ceil((fog.until - now) / 1000)}s</div>}
-          {match.chaos && !finished && countdown <= 0 && !iAmDone && (
-            <div className={s.powerups} role="group" aria-label="Power-ups">
-              {(["fog", "peek"] as const).map((k) => {
-                const n = myPowerups.filter((x) => x === k).length;
-                return (
-                  <button key={k} type="button" className={s.powerBtn} title={k === "fog" ? "Blur everyone else's notes for 10 seconds" : "See exactly how far everyone is, for 6 seconds"} disabled={!n || usingPowerup || paused} onClick={() => spendPowerup(k)}
-                    aria-label={`${k === "fog" ? "Fog: blur everyone else's notes for 10 seconds" : "Peek: see exactly how far everyone is"}, ${n} held`}>
-                    {k === "fog" ? <FogIcon /> : <EyeIcon />}<strong>{k === "fog" ? "Fog" : "Peek"}</strong> <span className="tabular">×{n}</span>
-                  </button>
-                );
-              })}
-              {!myPowerups.length && <p className={s.powerHint}>Finish a box to earn a power-up.</p>}
-            </div>
           )}
           {canAct && (
             <div className={`${s.controls} ${countdown > 0 && !finished ? s.waiting : ""}`}>
+              {isChaos ? (
+                <div className={s.chaosRow}>
+                  <Hand chaos={chaos} disabled={!chaosLive || iAmDone || paused} />
+                  <ToolBar notesMode={board.notesMode} onUndo={undo} onErase={erase} onNotes={() => setBoard({ ...board, notesMode: !board.notesMode })}
+                    onReact={!finished && countdown <= 0 ? () => setReactOpen((o) => !o) : undefined} reactOpen={reactOpen} />
+                </div>
+              ) : (
               <ToolBar notesMode={board.notesMode} onUndo={undo} onErase={erase} onNotes={() => setBoard({ ...board, notesMode: !board.notesMode })}
                 onReact={!finished && countdown <= 0 ? () => setReactOpen((o) => !o) : undefined} reactOpen={reactOpen} />
+              )}
+              <div className={s.padWrap} data-chaos-pad>
               <NumberPad active={activeDigit} remaining={M.remaining(board)} notesMode={board.notesMode} onDigit={(d) => onDigit(d)} />
+              {chaosLive && <FrostLayer chaos={chaos} me={me} now={now} />}
+              </div>
             </div>
           )}
         </div>
@@ -749,7 +723,7 @@ function PlayerBar(p: {
   name: string; badge: string; colour: number; fill: string; value: number; total: number; mistakes: number; limit: number;
   status?: "left" | "out"; compact?: boolean; flash?: boolean; reaction?: string;
   /** Interactive: hide the exact progress and show the latest cue instead. */
-  hidden?: boolean; cue?: string; peeked?: boolean; flame?: boolean; stretch?: boolean; powerups?: number;
+  hidden?: boolean; cue?: string; flame?: boolean; stretch?: boolean;
 }) {
   return (
     <div className={`${s.player} ${p.compact ? s.playerCompact : ""}`} style={{ position: "relative", opacity: p.status ? 0.55 : 1 }}>
@@ -758,7 +732,6 @@ function PlayerBar(p: {
         <strong>{p.name}</strong>{p.status ? ` · ${p.status}` : ""}
         {p.flame && <span className={s.flame} role="img" aria-label="on a streak" title="On a streak">🔥</span>}
         {p.stretch && <span className={s.stretch} title="Fewer than 10 cells left">Final stretch</span>}
-        {p.powerups ? <span className={s.held} title={`Holding ${p.powerups} power-up${p.powerups === 1 ? "" : "s"}`}>⚡{p.powerups}</span> : null}
         {p.reaction && <span className={s.bubble}>{p.reaction}</span>}
       </span>
       <span className={`${s.strikes} ${p.flash ? s.strikesFlash : ""}`} aria-label={`${p.mistakes} of ${p.limit} mistakes`}>
@@ -774,7 +747,7 @@ function PlayerBar(p: {
       ) : (
         <>
           <div className={s.bar} aria-hidden><div className={s.barFill} style={{ width: `${(100 * p.value) / Math.max(1, p.total)}%`, background: p.fill }} /></div>
-          <span className={`tabular muted ${s.cells}`}>{p.value} of {p.total} cells{p.peeked ? " (peek)" : ""}</span>
+          <span className={`tabular muted ${s.cells}`}>{p.value} of {p.total} cells</span>
         </>
       )}
     </div>
