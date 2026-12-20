@@ -141,7 +141,7 @@ $$;
 revoke execute on function private.unit_done(uuid, uuid, text, text, int) from public, anon, authenticated;
 
 -- Quick correct moves in a row: each within this many ms of the last keeps the streak.
-create or replace function private.streak_gap_ms() returns int language sql immutable as $$ select 12000 $$;
+create or replace function private.streak_gap_ms() returns int language sql immutable set search_path = '' as $$ select 12000 $$;
 
 create or replace function public.submit_move(match_id uuid, seq int, cell int, digit int)
 returns jsonb language plpgsql security definer set search_path = public, private as $$
