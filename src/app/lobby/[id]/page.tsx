@@ -68,7 +68,7 @@ function LobbyView() {
     else if (typeof data === "string" && fn !== "cancel_match_request") router.replace(`/match/${data}`);
     void load();
   };
-  const closedText: Record<string, string> = { cancelled: "The request was cancelled.", expired: "The request expired.", declined: "Your friend can't play right now.", started: "Starting…" };
+  const closedText: Record<string, string> = { cancelled: "The request was cancelled.", expired: "The request expired.", declined: lobby.match_invitees.length > 1 ? "Nobody could play this time." : "Your friend can't play right now.", started: "Starting…" };
 
   return (
     <main className="page" style={{ maxWidth: 480 }}>
@@ -100,7 +100,7 @@ function LobbyView() {
       {open && mine && (
         <div className="stack">
           <p className="muted" style={{ fontSize: 14 }}>Stay on this page. Leaving it cancels the request.</p>
-          {lobby.mode === "coop" && lobby.match_invitees.length > 1 && lobby.match_invitees.some((i) => i.response === "joined") && (
+          {lobby.match_invitees.length > 1 && lobby.match_invitees.some((i) => i.response === "joined") && (
             <button className="btn btn-primary btn-block" onClick={() => act("start_now", { request_id: lobby.id })}>Start with who joined</button>
           )}
           <button className="btn btn-block" onClick={() => act("cancel_match_request", { request_id: lobby.id })}>Cancel</button>

@@ -31,9 +31,9 @@ function Invite() {
   }, [params]);
   const update = (p: Partial<Choice>) => { const n = { ...c, ...p }; setC(n); localStorage.setItem("nines-invite", JSON.stringify(n)); };
 
-  const max = c.mode === "versus" ? 1 : 3;
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : max === 1 ? [id] : p.length < max ? [...p, id] : p));
-  useEffect(() => { if (c.mode === "versus" && picked.length > 1) setPicked((p) => p.slice(0, 1)); }, [c.mode, picked.length]);
+  // Up to five players in either mode: you and four friends.
+  const max = 4;
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < max ? [...p, id] : p));
 
   const send = async () => {
     setBusy(true); setErr("");
@@ -59,17 +59,17 @@ function Invite() {
           <button aria-pressed={c.mode === "coop"} onClick={() => update({ mode: "coop" })}>Co-op</button>
         </div>
         <p className="muted" style={{ fontSize: 14 }}>
-          {c.mode === "versus" ? "Same puzzle, separate boards. First correct board wins. You never see each other's digits." : "One shared board for 2 to 4 players. Solve it together."}
+          {c.mode === "versus" ? "Same puzzle, separate boards, 2 to 5 players. First correct board wins. You never see each other's digits." : "One shared board for 2 to 5 players. Solve it together."}
         </p>
       </section>
       <section className="stack">
-        <p className="overline">{c.mode === "versus" ? "Pick a friend" : "Pick up to three friends"}</p>
+        <p className="overline">Pick up to four friends{picked.length ? ` · ${picked.length} of ${max}` : ""}</p>
         {loaded && !friends.length && <p className="muted">Add friends first, on the Friends tab.</p>}
         <ul className="list">
           {sorted.map((f) => (
             <li key={f.id}>
               <label className="row" style={{ flex: 1, cursor: "pointer" }}>
-                <input type={max === 1 ? "radio" : "checkbox"} name="friend" checked={picked.includes(f.id)} onChange={() => toggle(f.id)} style={{ width: 20, height: 20 }} />
+                <input type="checkbox" name="friend" checked={picked.includes(f.id)} disabled={!picked.includes(f.id) && picked.length >= max} onChange={() => toggle(f.id)} style={{ width: 20, height: 20 }} />
                 <Badge name={f.username} colour={f.badge_colour} />
                 <strong style={{ flex: 1 }}>{f.username}</strong>
                 {online[f.id] === "online" && <span className="chip chip-online">Online</span>}

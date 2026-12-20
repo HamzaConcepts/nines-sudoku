@@ -72,15 +72,14 @@ export default function MatchGame() {
   const chatRef = useRef<RealtimeChannel | null>(null);
   const startsAtLocal = useRef(0);
 
-  const colourOf = useCallback((owner: string | null) => {
-    if (!st || !owner) return "var(--you)";
-    if (st.match.mode === "versus") return "var(--you)";
-    const p = st.players.find((x) => x.user_id === owner);
-    if (owner === me) return "var(--you)";
-    // Others get player 2-4 colours in join order, skipping "you".
+  /** Each player's colour: "you" for yourself, then player 2-5 colours in join order. */
+  const seatColour = useCallback((owner: string | null) => {
+    if (!st || !owner || owner === me) return "var(--you)";
     const others = st.players.filter((x) => x.user_id !== me);
-    return PLAYER_COLOURS[1 + others.indexOf(p!)] ?? "var(--p2)";
+    return PLAYER_COLOURS[1 + others.findIndex((x) => x.user_id === owner)] ?? "var(--p2)";
   }, [st, me]);
+  // Digits on the board: in versus the board is only ever yours.
+  const colourOf = useCallback((owner: string | null) => (st?.match.mode === "versus" ? "var(--you)" : seatColour(owner)), [st?.match.mode, seatColour]);
 
   /** Load everything from the database: first load and every reconnect. */
   const load = useCallback(async () => {
@@ -151,6 +150,21 @@ export default function MatchGame() {
     }
   }, [st, me]);
 
+  // Versus with more than two: say when someone else is out but the race goes on.
+  const prevOutcomes = useRef<Record<string, string | null>>({});
+  useEffect(() => {
+    if (!st) return;
+    for (const p of st.players) {
+      const before = prevOutcomes.current[p.user_id];
+      prevOutcomes.current[p.user_id] = p.outcome;
+      if (before !== null || !p.outcome || p.user_id === me || st.match.mode !== "versus" || st.match.status !== "playing") continue;
+      const still = st.players.filter((x) => !x.outcome).length;
+      const what = p.outcome === "left" ? `${p.username} left` : `${p.username} is out`;
+      setNote(`${what}. ${still} still racing.`);
+      setAnnounce(`${what}. ${still} still racing.`);
+    }
+  }, [st, me]);
+
   // End of match sound.
   useEffect(() => {
     if (!st) return;
@@ -212,7 +226,7 @@ export default function MatchGame() {
         sfx.request();
         setRematchOffer({ requestId: p.request_id, from: p.from });
       });
-      for (const ev of ["paused", "resumed", "player_left", "player_back", "match_ended", "match_started"]) {
+      for (const ev of ["paused", "resumed", "player_left", "player_out", "player_back", "match_ended", "match_started"]) {
         ch.on("broadcast", { event: ev }, () => void load());
       }
       ch.subscribe((status) => {
@@ -247,9 +261,9 @@ export default function MatchGame() {
     };
   }, [id, me, sb, load]);
 
-  // Head-to-head once a versus match ends.
+  // Head-to-head once a 1-on-1 versus match ends.
   useEffect(() => {
-    if (!st || st.match.mode !== "versus" || st.match.status !== "finished") return;
+    if (!st || st.match.mode !== "versus" || st.match.status !== "finished" || st.players.length !== 2) return;
     const opp = st.players.find((p) => p.user_id !== me);
     (async () => {
       const { data } = await sb.rpc("player_stats");
@@ -426,6 +440,7 @@ export default function MatchGame() {
   const others = st.players.filter((p) => p.user_id !== me);
   const opp = others[0];
   const versus = match.mode === "versus";
+  const duel = st.players.length === 2;
   const cursorList: Cursor[] = versus ? [] : others
     .filter((p) => cursors[p.user_id] !== undefined && !p.outcome)
     .map((p) => ({ cell: cursors[p.user_id], colour: colourOf(p.user_id) ?? "var(--p2)", initial: p.username[0] }));
@@ -459,7 +474,7 @@ export default function MatchGame() {
     cover = <Results st={st} me={me} h2h={h2h} onRematch={rematch} onHome={() => router.push("/")} offerFrom={offerFrom} rematching={rematching}
       onFinish={versus && meP?.outcome !== "won" ? () => setFinishAnyway(true) : undefined} />;
   } else if (iAmDone && !finished) {
-    cover = (<><h2>{meP?.outcome === "left" ? "You left" : "Out of mistakes"}</h2><p className="muted">The others are still playing.</p><button className="btn" onClick={() => router.push("/")}>Home</button></>);
+    cover = (<><h2>{meP?.outcome === "left" ? "You left" : versus ? "You're out" : "Out of mistakes"}</h2><p className="muted">The others are still playing. You can watch the race until it ends.</p><button className="btn" onClick={() => router.push("/")}>Home</button></>);
   }
 
   const timeLimitMs = !versus && match.time_limit_min ? match.time_limit_min * 60000 : undefined;
@@ -507,10 +522,12 @@ export default function MatchGame() {
           <div className={s.strip} aria-label="Players">
             {versus ? (
               <>
-                <PlayerBar name="You" badge={profile!.username} colour={profile!.badge_colour} fill="var(--you)" value={meP?.correct_cells ?? 0} total={match.empty_cells} mistakes={meP?.mistakes ?? 0} limit={match.mistake_limit}
-                  flash={Boolean(flash[me] && now - flash[me] < 1200)} reaction={reactions[me] && now - reactions[me].at < 3000 ? reactions[me].emoji : undefined} />
-                {opp && <PlayerBar name={opp.username} badge={opp.username} colour={opp.badge_colour} fill="var(--p2)" value={opp.correct_cells} total={match.empty_cells} mistakes={opp.mistakes} limit={match.mistake_limit} left={opp.outcome === "left"}
-                  flash={Boolean(flash[opp.user_id] && now - flash[opp.user_id] < 1200)} reaction={reactions[opp.user_id] && now - reactions[opp.user_id].at < 3000 ? reactions[opp.user_id].emoji : undefined} />}
+                {[...(meP ? [meP] : []), ...others].map((p) => (
+                  <PlayerBar key={p.user_id} name={p.user_id === me ? "You" : p.username} badge={p.username} colour={p.badge_colour} fill={seatColour(p.user_id)}
+                    value={p.correct_cells} total={match.empty_cells} mistakes={p.mistakes} limit={match.mistake_limit} compact={st.players.length > 3}
+                    status={!finished && p.outcome === "left" ? "left" : !finished && p.outcome === "lost" ? "out" : undefined}
+                    flash={Boolean(flash[p.user_id] && now - flash[p.user_id] < 1200)} reaction={reactions[p.user_id] && now - reactions[p.user_id].at < 3000 ? reactions[p.user_id].emoji : undefined} />
+                ))}
               </>
             ) : (
               <>
@@ -545,7 +562,7 @@ export default function MatchGame() {
       {confirmLeave && (
         <Sheet label="Leave match" onClose={() => setConfirmLeave(false)}>
           <h2>Leave match?</h2>
-          <p className="muted">{versus ? "This counts as a loss, unless the match is less than 30 seconds old." : "The others can finish without you, and you can't come back."}</p>
+          <p className="muted">{versus ? (duel ? "This counts as a loss, unless the match is less than 30 seconds old." : "You'll be out of the race, and the others play on.") : "The others can finish without you, and you can't come back."}</p>
           <button className="btn btn-primary btn-block" onClick={leave}>Leave</button>
           <button className="btn btn-block" onClick={() => setConfirmLeave(false)} autoFocus>Keep playing</button>
         </Sheet>
@@ -553,7 +570,7 @@ export default function MatchGame() {
       {confirmResign && (
         <Sheet label="Resign" onClose={() => setConfirmResign(false)}>
           <h2>Resign this match?</h2>
-          <p className="muted">{opp?.username ?? "Your opponent"} wins, and it counts as a loss for you. You'll stay here to see the result and can ask for a rematch.</p>
+          <p className="muted">{duel ? `${opp?.username ?? "Your opponent"} wins, and it counts as a loss for you.` : "You'll be out of the race, and it counts as a loss for you. The others play on."} You'll stay here to see the result and can ask for a rematch.</p>
           <button className="btn btn-primary btn-block" onClick={resign}>Resign</button>
           <button className="btn btn-block" onClick={() => setConfirmResign(false)} autoFocus>Keep playing</button>
         </Sheet>
@@ -572,18 +589,18 @@ const REACTIONS = [
   { emoji: "🤝", label: "Good game" },
 ];
 
-function PlayerBar(p: { name: string; badge: string; colour: number; fill: string; value: number; total: number; mistakes: number; limit: number; left?: boolean; flash?: boolean; reaction?: string }) {
+function PlayerBar(p: { name: string; badge: string; colour: number; fill: string; value: number; total: number; mistakes: number; limit: number; status?: "left" | "out"; compact?: boolean; flash?: boolean; reaction?: string }) {
   return (
-    <div className={s.player} style={{ position: "relative" }}>
-      <Badge name={p.badge} colour={p.colour} size={28} />
-      <span><strong>{p.name}</strong>{p.left ? " · left" : ""}{p.reaction && <span className={s.bubble}>{p.reaction}</span>}</span>
+    <div className={`${s.player} ${p.compact ? s.playerCompact : ""}`} style={{ position: "relative", opacity: p.status ? 0.55 : 1 }}>
+      <Badge name={p.badge} colour={p.colour} size={p.compact ? 22 : 28} />
+      <span><strong>{p.name}</strong>{p.status ? ` · ${p.status}` : ""}{p.reaction && <span className={s.bubble}>{p.reaction}</span>}</span>
       <span className={`${s.strikes} ${p.flash ? s.strikesFlash : ""}`} aria-label={`${p.mistakes} of ${p.limit} mistakes`}>
         {Array.from({ length: p.limit }, (_, i) => (
           <span key={i} className={`${s.strike} ${i < p.mistakes ? s.strikeOn : ""}`} aria-hidden>✕</span>
         ))}
       </span>
       <div className={s.bar} aria-hidden><div className={s.barFill} style={{ width: `${(100 * p.value) / Math.max(1, p.total)}%`, background: p.fill }} /></div>
-      <span className="tabular muted" style={{ gridColumn: "1 / -1", fontSize: 12, marginTop: -4 }}>{p.value} of {p.total} cells</span>
+      <span className={`tabular muted ${s.cells}`}>{p.value} of {p.total} cells</span>
     </div>
   );
 }
@@ -597,13 +614,20 @@ function Results({ st, me, h2h, onRematch, onHome, onFinish, offerFrom, rematchi
   const winner = st.players.find((p) => p.user_id === m.winner_id);
   let headline = "";
   let detail = "";
+  let standings: string[] = [];
   if (m.mode === "versus") {
+    const duel = st.players.length === 2;
     if (m.result === "void") { headline = "Match voided"; detail = "It ended in the first 30 seconds, so it does not count."; }
-    else if (m.result === "draw") headline = "It's a draw";
-    else if (m.result === "resigned") headline = m.winner_id === me ? `${st.players.find((p) => p.user_id !== me)?.username ?? "Your opponent"} resigned. You win` : "You resigned";
-    else if (m.winner_id === me) headline = "You won";
+    else if (m.result === "draw") headline = meP?.outcome === "draw" ? (duel ? "It's a draw" : "You tied for first") : "It's a draw at the top";
+    else if (m.result === "resigned" && duel) headline = m.winner_id === me ? `${st.players.find((p) => p.user_id !== me)?.username ?? "Your opponent"} resigned. You win` : "You resigned";
+    else if (m.winner_id === me) headline = duel || m.result !== "resigned" ? "You won" : "Last one standing. You win";
     else headline = `${winner?.username ?? "Your opponent"} won`;
-    detail ||= st.players.map((p) => `${p.user_id === me ? "You" : p.username}: ${p.finished_ms ? formatTime(p.finished_ms) : `${p.correct_cells}/${m.empty_cells}`}${p.outcome === "left" ? " (left)" : ""}, ${p.mistakes} ${p.mistakes === 1 ? "mistake" : "mistakes"}`).join(" · ");
+    // Standings: winner first, then the most correct cells, then fewest mistakes.
+    const ranked = [...st.players].sort((a, b) =>
+      Number(b.user_id === m.winner_id) - Number(a.user_id === m.winner_id) || b.correct_cells - a.correct_cells || a.mistakes - b.mistakes);
+    const line = (p: Player) => `${p.user_id === me ? "You" : p.username}: ${p.finished_ms ? formatTime(p.finished_ms) : `${p.correct_cells}/${m.empty_cells}`}${p.outcome === "left" ? " (left)" : ""}, ${p.mistakes} ${p.mistakes === 1 ? "mistake" : "mistakes"}`;
+    if (duel || m.result === "void") detail ||= ranked.map(line).join(" · ");
+    else standings = ranked.map(line);
   } else {
     headline = m.result === "solved" ? `Solved in ${formatTime(meP?.finished_ms ?? 0)}` : m.result === "mistakes" ? "Out of mistakes" : m.result === "time" ? "Out of time" : "Game over";
     const placed: Record<string, number> = {};
@@ -614,7 +638,12 @@ function Results({ st, me, h2h, onRematch, onHome, onFinish, offerFrom, rematchi
     <>
       <p className="overline">{m.mode === "versus" ? "Versus" : "Co-op"} · {LEVEL[m.difficulty]}</p>
       <h1>{headline}</h1>
-      <p className="muted" style={{ maxWidth: 360 }}>{detail}</p>
+      {detail && <p className="muted" style={{ maxWidth: 360 }}>{detail}</p>}
+      {standings.length > 0 && (
+        <ol className="muted" aria-label="Standings" style={{ textAlign: "left", margin: 0, paddingLeft: 24, fontSize: 14, lineHeight: 1.5 }}>
+          {standings.map((l) => <li key={l}>{l}</li>)}
+        </ol>
+      )}
       {h2h && <p className="muted">Head to head: {h2h.wins}–{h2h.losses}{h2h.draws ? `–${h2h.draws}` : ""}</p>}
       {offerFrom && <p role="status"><strong>{offerFrom} wants a rematch.</strong></p>}
       <button className="btn btn-primary" onClick={onRematch} disabled={rematching} autoFocus>{offerFrom ? "Accept rematch" : "Rematch"}</button>

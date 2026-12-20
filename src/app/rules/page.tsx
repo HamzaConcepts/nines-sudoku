@@ -70,23 +70,24 @@ export default function RulesPage() {
       </section>
 
       <section className="stack">
-        <h2>Versus (1 against 1)</h2>
+        <h2>Versus (2 to 5 players)</h2>
         <ul>
-          <li>You both get the same puzzle on separate boards. You see your opponent's progress bar and their strikes, but never their digits.</li>
-          <li>Each of you has your own strike limit, 1 or 3, chosen by whoever sends the request.</li>
+          <li>Everyone gets the same puzzle on their own board. You see each other's progress bars and strikes, but never each other's digits.</li>
+          <li>Each player has their own strike limit, 1 or 3, chosen by whoever sends the request.</li>
           <li><strong>Win</strong> by filling your board correctly first.</li>
-          <li><strong>Lose</strong> when you reach your strike limit (your opponent wins at once), when you resign, or when you leave.</li>
-          <li>Resigning always counts as a loss. Leaving in the first 30 seconds voids the match, so it doesn't count for either player.</li>
+          <li>You're <strong>out</strong> when you reach your strike limit, when you resign, or when you leave. With three or more players the rest race on, and you can watch. When only one player is left in, they win.</li>
+          <li>Resigning always counts as a loss. If leaving in the first 30 seconds leaves only one player in, the match is voided and doesn't count.</li>
           <li>If you lose your connection, you have 90 seconds to come back before it counts as leaving.</li>
           <li>There's no pausing in versus.</li>
-          <li>Matches stop at 60 minutes. Then whoever has more correct cells wins. If that's tied, fewer strikes wins. If that's tied too, it's a draw.</li>
+          <li>Matches stop at 60 minutes. Then, of the players still in, whoever has the most correct cells wins. If that's tied, fewer strikes wins. If that's tied too, it's a draw between them.</li>
           <li>After a loss you can <strong>Finish anyway</strong> to complete the board for practice. It doesn't change the result.</li>
-          <li>Ask for a <strong>rematch</strong> from the results screen. Your opponent can accept it right there.</li>
+          <li>Ask for a <strong>rematch</strong> from the results screen. Everyone else can accept it right there.</li>
+          <li>Your head-to-head record on your profile counts 1-on-1 matches only.</li>
         </ul>
       </section>
 
       <section className="stack">
-        <h2>Co-op (2 to 4 players)</h2>
+        <h2>Co-op (2 to 5 players)</h2>
         <ul>
           <li>Everyone works on one shared board. Each player's digits appear in their own colour, and you can see where the others are looking.</li>
           <li>Strikes are shared by the team: 3 or 5 in total. A correct digit locks for everyone.</li>

@@ -45,4 +45,4 @@ export const useSession = create<SessionState>()((set) => ({
 }));
 
 export const badgeColour = (n: number | undefined) => `var(--badge-${n ?? 1})`;
-export const PLAYER_COLOURS = ["var(--you)", "var(--p2)", "var(--p3)", "var(--p4)"];
+export const PLAYER_COLOURS = ["var(--you)", "var(--p2)", "var(--p3)", "var(--p4)", "var(--p5)"];
