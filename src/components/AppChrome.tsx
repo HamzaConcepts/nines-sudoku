@@ -157,7 +157,10 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         else if (msg.event === "match_request") await matchToast(p.request_id);
         else if (msg.event === "lobby") { st.bumpLobby(p.request_id); await lobbyToast(p.request_id); }
         else if (msg.event === "match_started") {
-          if (!location.pathname.startsWith(`/match/${p.match_id}`) && location.pathname.startsWith("/lobby/")) router.push(`/match/${p.match_id}`);
+          if (location.pathname.startsWith(`/match/${p.match_id}`)) return;
+          if (location.pathname.startsWith("/lobby/")) router.push(`/match/${p.match_id}`);
+          // Elsewhere (Home lists it as "In progress"), offer a way back in.
+          else if (location.pathname !== "/") notify({ id: `ms-${p.match_id}`, text: "Your game has started.", action: { label: "Rejoin", href: `/match/${p.match_id}` } });
         }
       });
       ch.subscribe((status) => { if (status === "SUBSCRIBED") void sweep(); });

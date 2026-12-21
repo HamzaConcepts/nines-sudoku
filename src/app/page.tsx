@@ -14,6 +14,7 @@ import { signInWithGoogle } from "@/lib/auth";
 import { useSession } from "@/lib/session";
 import { supabaseConfigured } from "@/lib/supabase/client";
 import { IncomingRequests } from "@/components/Requests";
+import { ActiveMatches } from "@/components/ActiveMatches";
 import { LEVELS } from "@/game/levels";
 
 const LEVEL: Record<string, string> = Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name]));
@@ -81,6 +82,7 @@ function Home() {
 
   return (
     <main className="page">
+      <ActiveMatches />
       <IncomingRequests />
       {resume && (
         <div className="card tile">
