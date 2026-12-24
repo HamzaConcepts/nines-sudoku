@@ -119,6 +119,15 @@ export function setCheck(s: BoardState, cell: number, check: CellCheck): BoardSt
   return next;
 }
 
+/** Check every placed digit that has not been checked yet. Returns the same state when there are none. */
+export function checkPlaced(s: BoardState, solution: number[]): BoardState {
+  const unchecked = s.values.flatMap((v, c) => (v && !s.givens[c] && s.check[c] === "none" ? [c] : []));
+  if (!unchecked.length) return s;
+  const next = clone(s);
+  for (const c of unchecked) next.check[c] = s.values[c] === solution[c] ? "correct" : "wrong";
+  return next;
+}
+
 export function moveSelection(s: BoardState, dr: number, dc: number): number {
   const c = s.selected ?? 40;
   const r = (Math.floor(c / 9) + dr + 9) % 9;
