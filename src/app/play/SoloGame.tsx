@@ -87,7 +87,14 @@ export default function SoloGame() {
   }, [board, save, elapsed]);
 
   const solution = useMemo(() => (save ? [...save.solution].map(Number) : []), [save]);
+  // "Check at end" turns checking off. "Keep going" only lifts the limit: digits are still checked.
+  const checking = settings.soloMistakes > 0;
   const limit = save?.unranked ? 0 : settings.soloMistakes;
+
+  // An unranked game can hold digits that were placed while checking was off; mark those too.
+  useEffect(() => {
+    if (checking && save?.unranked && save.status === "playing") setBoard((b) => b && M.checkPlaced(b, solution));
+  }, [checking, save, board, solution]);
 
   const finish = useCallback((sv: SoloSave, won: boolean, ms: number, gaveUp = false) => {
     const done: SoloSave = { ...sv, status: won ? "solved" : gaveUp ? "ended" : "failed", elapsedMs: ms };
@@ -109,17 +116,17 @@ export default function SoloGame() {
     if (!save) return;
     let sv = save;
     let b = next;
-    if (limit) {
+    if (checking) {
       const ok = solution[cell] === digit;
       b = M.setCheck(b, cell, ok ? "correct" : "wrong");
       if (!ok) {
         sv = { ...sv, mistakes: sv.mistakes + 1 };
         setShake(null); requestAnimationFrame(() => setShake(cell));
-        setAnnounce(`Mistake, ${sv.mistakes} of ${limit}`);
-        if (sv.mistakes < limit) { sfx.wrong(); buzz(80); }
+        setAnnounce(limit ? `Mistake, ${sv.mistakes} of ${limit}` : "Mistake");
+        if (!limit || sv.mistakes < limit) { sfx.wrong(); buzz(80); }
         setSave(sv);
         setBoard(b);
-        if (sv.mistakes >= limit) finish(sv, false, elapsed);
+        if (limit && sv.mistakes >= limit) finish(sv, false, elapsed);
         return;
       }
       setAnnounce(`${digit} placed, correct`);
@@ -134,9 +141,9 @@ export default function SoloGame() {
       const wrong = b.values.map((v, i) => (v !== solution[i] ? i : -1)).filter((i) => i >= 0);
       if (!wrong.length) { setBoard({ ...b, selected: null }); finish(sv, true, elapsed); }
       // With checking on, wrong digits are already marked; only check-at-end needs the summary.
-      else if (!limit) setNotQuite(wrong);
+      else if (!checking) setNotQuite(wrong);
     }
-  }, [save, limit, solution, finish, elapsed]);
+  }, [save, checking, limit, solution, finish, elapsed]);
 
   const [activeDigit, pressDigit] = useActiveDigit(board, settings.highlightSame);
 
@@ -145,16 +152,16 @@ export default function SoloGame() {
     if (!board || !playing) return;
     setHint(null);
     if (board.notesMode || forceNote) {
-      const n = M.toggleNote(board, d, Boolean(limit));
+      const n = M.toggleNote(board, d, checking);
       if (n) { setBoard(n); sfx.note(); }
       return;
     }
-    const n = M.place(board, d, { autoClean: settings.autoClean, lockCorrect: Boolean(limit) });
+    const n = M.place(board, d, { autoClean: settings.autoClean, lockCorrect: checking });
     if (n) afterPlace(n, board.selected!, d);
-  }, [board, playing, limit, settings.autoClean, afterPlace]);
+  }, [board, playing, checking, settings.autoClean, afterPlace]);
 
   const select = useCallback((c: number) => { if (playing) setBoard((b) => (b ? { ...b, selected: c } : b)); }, [playing]);
-  const erase = () => { if (!board || !playing) return; const n = M.erase(board, Boolean(limit)); if (n) setBoard(n); };
+  const erase = () => { if (!board || !playing) return; const n = M.erase(board, checking); if (n) setBoard(n); };
   const undo = () => { if (!board || !playing) return; const r = M.undo(board); if (r) setBoard(r.state); };
   const toggleNotes = () => setBoard((b) => (b ? { ...b, notesMode: !b.notesMode } : b));
   const autoNotes = () => { if (board && playing) setBoard(M.autoNotes(board)); };
@@ -163,7 +170,7 @@ export default function SoloGame() {
     if (!board || !save || !playing) return;
     if (hint) {
       // Second press places the digit.
-      const n = M.place({ ...board, selected: hint.cell }, hint.digit, { autoClean: settings.autoClean, lockCorrect: Boolean(limit) });
+      const n = M.place({ ...board, selected: hint.cell }, hint.digit, { autoClean: settings.autoClean, lockCorrect: checking });
       setHint(null);
       if (n) afterPlace(n, hint.cell, hint.digit);
       return;

@@ -64,7 +64,7 @@ export function RulesContent() {
         <ul>
           <li><strong>Win</strong> by filling every cell correctly.</li>
           <li>In Settings you choose how digits are checked: allow 3 strikes, allow 1 strike, or <em>Check at end</em>.</li>
-          <li>With a strike limit, each digit is checked as you place it. Reaching the limit ends the game as a loss. You can keep going, but the game is then unranked and doesn't count.</li>
+          <li>With a strike limit, each digit is checked as you place it. Reaching the limit ends the game as a loss. You can keep going with no limit: wrong digits are still marked, but the game is unranked and doesn't count.</li>
           <li>With <em>Check at end</em>, nothing is checked until the board is full. If some cells are wrong, you're told how many and can keep looking or reveal them.</li>
           <li>The clock only runs while the game is on screen. Leaving the tab pauses it.</li>
           <li><strong>Restart puzzle</strong> clears your digits and notes. The clock, strikes and hints stay.</li>
